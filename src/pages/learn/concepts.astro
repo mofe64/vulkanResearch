@@ -1,0 +1,86 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import ConceptMap, { type ConceptItem } from "../../explainers/academy/ConceptMap";
+import { CONCEPT_CATEGORIES } from "../../lib/academy";
+import { getProjects, lessonUrl } from "../../lib/content";
+
+const [conceptsRaw, lessonsRaw, projects] = await Promise.all([
+  getCollection("concepts"),
+  getCollection("lessons", (l) => l.data.status === "ready"),
+  getProjects(),
+]);
+
+const projectNames = new Map(projects.map((p) => [p.id, p.data.name]));
+
+// Scan each lesson body for <Term id="..."> so concepts link cleanly back to live lessons
+const termRefs = new Map<string, { title: string; url: string; project: string }[]>();
+for (const l of lessonsRaw) {
+  const body = l.body ?? "";
+  const seen = new Set<string>();
+  const re = /<Term\s+id=["']([^"']+)["']/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(body)) !== null) {
+    const id = m[1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const list = termRefs.get(id) ?? [];
+    list.push({
+      title: l.data.title,
+      url: lessonUrl(l),
+      project: projectNames.get(l.data.project.id) ?? l.data.project.id,
+    });
+    termRefs.set(id, list);
+  }
+}
+
+const concepts: ConceptItem[] = conceptsRaw
+  .map((c) => {
+    const category = CONCEPT_CATEGORIES[c.id];
+    if (!category) {
+      throw new Error(`Missing CONCEPT_CATEGORIES entry for concept "${c.id}"`);
+    }
+    return {
+      id: c.id,
+      term: c.data.term,
+      short: c.data.short,
+      category,
+      usedIn: (termRefs.get(c.id) ?? []).sort((a, b) => a.title.localeCompare(b.title)),
+    };
+  })
+  .sort((a, b) => a.term.localeCompare(b.term));
+---
+
+<Base
+  title="Robotics Concept Map"
+  description="Searchable index of every robotics concept taught across Orion and Road Runner Mini, linked straight to live interactive lessons."
+>
+  <section class="concepts-page">
+    <span class="eyebrow"><a href="/learn/">Learn</a> · Reference map</span>
+    <h1>Robotics Concept Map</h1>
+    <p class="lede">
+      Every idea introduced in Orion and Road Runner Mini lessons, in plain English. Search or filter by topic, then
+      jump straight into the lesson where you can manipulate it live.
+    </p>
+
+    <ConceptMap client:load concepts={concepts} />
+  </section>
+</Base>
+
+<style>
+  .concepts-page {
+    padding: 32px var(--gutter) 64px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  h1 { font-size: 46px; line-height: 1.08; }
+  .lede {
+    font-family: var(--serif); font-style: italic; font-size: 19px; line-height: 1.48;
+    color: var(--quote); max-width: 64ch;
+  }
+  @media (max-width: 720px) {
+    h1 { font-size: 34px; }
+  }
+</style>

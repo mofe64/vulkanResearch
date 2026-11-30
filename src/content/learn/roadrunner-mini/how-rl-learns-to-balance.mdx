@@ -1,0 +1,86 @@
+---
+title: "How does reinforcement learning learn to balance?"
+project: roadrunner-mini
+order: 3
+summary: "Why naive controllers fight real motor friction, how PPO discovers upright instincts over millions of steps, and why one missing reward flat-zone caused a ±5 cm rocking bug."
+covers: ["Inverted pendulum physics", "PD vs. RL", "Reward loopholes", "Live neural net I/O"]
+recap:
+  - "Reinforcement learning trains by trial and error across 4,096 parallel physics environments before transferring one tiny 78 → 128 → 128 → 4 network to the Raspberry Pi."
+  - "Punishing tiny position drift too strictly forces the wheels to hunt back and forth across the 0.04 motor deadband (drive_026)."
+  - "Adding a 2 cm hold flat-zone and clipping high-frequency pitch wobble eliminated rocking completely in drive_039."
+---
+import Section from "../../../components/learn/Section.astro";
+import Term from "../../../components/learn/Term.astro";
+import Fact from "../../../components/learn/Fact.astro";
+import UnderTheHood from "../../../components/learn/UnderTheHood.astro";
+import Predict from "../../../components/learn/Predict.astro";
+import PendulumBalanceLab from "../../../explainers/roadrunner/PendulumBalanceLab.tsx";
+import RoadRunnerLab from "../../../explainers/roadrunner/RoadRunnerLab.tsx";
+
+<p class="intro">
+Hand-tuning a balancing controller for an <Term id="inverted-pendulum">inverted pendulum</Term> looks straightforward
+in a clean textbook—until you meet height changes, wheel <Term id="deadband">deadbands</Term>, and coupled five-bar
+hips. Instead of hand-writing gain tables, we let <Term id="reinforcement-learning">reinforcement learning</Term>
+(PPO) practice falling over millions of times in MuJoCo until staying upright becomes automatic.
+</p>
+
+<Section>
+
+## First, feel the problem yourself
+
+Before trusting a neural network, try balancing a simplified 2D wheeled pendulum in **Try by hand**, then switch to
+**PD controller + deadband** and toggle real motor friction (`0.04` PWM) to see what a textbook linear controller
+does when tiny wheel commands stop responding. Finally, click **RL reward shaping** to combine the exact terms used
+during training.
+
+<div slot="stage"><PendulumBalanceLab client:visible /></div>
+
+<Predict question="In `drive_026`, why did the robot keep rolling ±5 cm back and forth when told to stand completely still?" options={["The IMU sensor was unplugged", "A strict zero-drift reward clashed with the 0.04 wheel deadband"]} answer={1}>
+Because commanding tiny corrections below 0.04 PWM produced zero wheel torque, position error kept winding up until the policy spiked past the deadband—overshooting 5 cm the other way and hunting forever.
+</Predict>
+
+</Section>
+
+<Section>
+
+## Reward loopholes and how `drive_039` fixed them
+
+Reinforcement learning always optimizes what you actually score—not what you *meant* to ask for. Changing one line in
+<Term id="reward-shaping">reward shaping</Term> dramatically alters how the robot moves on hardware:
+
+- **Bug (`drive_023`):** weak pitch-rate penalties let low-frequency body rocking (`2.5–5 Hz`) count as stable standing.
+- **Bug (`drive_026`):** penalizing even `1 mm` of wheel drift caused endless limit cycling across the `0.04` wheel deadband.
+- **Fixed (`drive_039`):** carving out a **`2 cm` hold flat-zone** let the policy relax once parked inside ±2 cm, while stronger gyro-Y wobble clipping forced calm hips and clean recovery from shoves.
+
+<Fact label="90-of-100 curriculum gate">Before any checkpoint promotes from standing still to full speed driving, `drive_env.py` tests 100 randomized shoves, crouching targets, and soft plants—advancing only when ≥ 90 survive.</Fact>
+
+</Section>
+
+<Section>
+
+## Watch the real policy I/O live at 50 Hz
+
+Every `20 ms` tick of the <Term id="control-loop">control loop</Term>, the Raspberry Pi stacks three frames of IMU
+pitch, gyro rate, wheel encoder steps, and hip tracking (`78` floats total) into a lightweight `78 → 128 → 128 → 4`
+tanh network. Click **Shove! (0.20 N·s)** below and watch the **Policy I/O** bars react in real time: as `In: Pitch`
+and `In: Gyro Y` spike, `Out: Wheel L/R` immediately drives beneath the falling torso while `Out: Hip ofs` absorbs shock.
+
+<div slot="stage">
+  <RoadRunnerLab
+    client:visible
+    mode="preset"
+    initialBrain="drive_039"
+    showInspector
+    challenge="shove-recover"
+    compact
+    caption="Live brain drive_039 with Policy I/O inspector: press Shove! and watch how wheels + hip offsets respond within one 20 ms tick."
+  />
+</div>
+
+<UnderTheHood>
+In `rl/balance_env.py` and `rl/drive_env.py`, each observation vector is mirror-augmented during training so left and
+right hips stay symmetric (`mirror=1`). Exported checkpoints (`brain_drive_039.npz`) bake all `pose_h`, `pose_hips`, and
+Butterworth filter parameters straight into a ~145 KB artifact run identically by `robot/brain.py` and this browser lab.
+</UnderTheHood>
+
+</Section>

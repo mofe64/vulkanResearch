@@ -1,0 +1,160 @@
+---
+interface Props {
+  project: string;
+  total: number;
+}
+const { project, total } = Astro.props;
+---
+
+<div class="build-bar" data-build-progress={`vr-build-${project}`} data-total={total}>
+  <div class="bb-info">
+    <span class="bb-count" data-bb-count>0 / {total} steps done</span>
+    <div class="bb-track" aria-hidden="true"><div class="bb-fill" data-bb-fill style="width: 0%"></div></div>
+  </div>
+  <div class="bb-actions">
+    <button type="button" class="bb-btn" data-bb-next>Jump to next step →</button>
+    <button type="button" class="bb-reset" data-bb-reset>Reset</button>
+  </div>
+</div>
+
+<style>
+  .build-bar {
+    position: sticky;
+    top: 8px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 9px 14px;
+    margin: 0 0 18px;
+    border: 1px solid var(--rule);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    max-width: 68ch;
+  }
+  .bb-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 190px;
+  }
+  .bb-count {
+    font: 12px var(--mono);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .bb-track {
+    flex: 1;
+    height: 5px;
+    background: var(--chip);
+    border-radius: 3px;
+    overflow: hidden;
+    min-width: 80px;
+  }
+  .bb-fill {
+    height: 100%;
+    background: #2f7d4f;
+    transition: width 0.2s ease;
+  }
+  .bb-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .bb-btn {
+    font: 12px var(--sans);
+    padding: 4px 10px;
+    border: 1px solid var(--link);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--link);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .bb-btn:hover {
+    background: #f3f7fc;
+  }
+  .bb-reset {
+    font: 11px var(--sans);
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+  .bb-reset:hover {
+    color: var(--ink);
+  }
+  :global(body.capture) .build-bar {
+    display: none;
+  }
+  @media print {
+    .build-bar {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-build-progress]").forEach((bar) => {
+    const key = bar.dataset.buildProgress!;
+    const total = Number(bar.dataset.total);
+    const guide = bar.closest("[data-guide]") ?? document;
+    const boxes = [...guide.querySelectorAll<HTMLInputElement>("[data-step-check]")];
+    const countEl = bar.querySelector<HTMLElement>("[data-bb-count]")!;
+    const fillEl = bar.querySelector<HTMLElement>("[data-bb-fill]")!;
+    const nextBtn = bar.querySelector<HTMLButtonElement>("[data-bb-next]")!;
+    const resetBtn = bar.querySelector<HTMLButtonElement>("[data-bb-reset]")!;
+
+    let doneSet = new Set<number>();
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
+      if (Array.isArray(raw)) doneSet = new Set(raw.map(Number));
+    } catch {
+      doneSet = new Set();
+    }
+
+    const sync = () => {
+      boxes.forEach((b) => {
+        const n = Number(b.dataset.stepCheck);
+        const on = doneSet.has(n);
+        b.checked = on;
+        b.closest(".step")?.classList.toggle("is-done", on);
+      });
+      const count = doneSet.size;
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      countEl.textContent = count === total ? `All ${total} steps done!` : `${count} / ${total} steps done (${pct}%)`;
+      fillEl.style.width = `${pct}%`;
+      nextBtn.textContent = count === total ? "All done ↑" : "Jump to next step →";
+      try {
+        localStorage.setItem(key, JSON.stringify([...doneSet].sort((a, b) => a - b)));
+      } catch {
+        // ignore
+      }
+    };
+
+    boxes.forEach((b) => {
+      b.addEventListener("change", () => {
+        const n = Number(b.dataset.stepCheck);
+        if (b.checked) doneSet.add(n);
+        else doneSet.delete(n);
+        sync();
+      });
+    });
+
+    nextBtn.addEventListener("click", () => {
+      const next = boxes.find((b) => !b.checked)?.closest(".step") ?? boxes[0]?.closest(".step");
+      next?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    resetBtn.addEventListener("click", () => {
+      doneSet.clear();
+      sync();
+    });
+
+    sync();
+  });
+</script>

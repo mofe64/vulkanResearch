@@ -10,6 +10,7 @@ stack: "Raspberry Pi 5, Luxonis OAK-D Lite, Adafruit LSM6DS3TR-C IMU, Feetech ST
 tagline: "A small two-legged robot that balances on a wheel at the end of each leg, driven by a policy trained in simulation."
 art: "/art/roadrunner-mini-v1-poster.png"  # shown while the 3D model loads, or without WebGL
 model: "/models/roadrunner-mini-v1.glb"
+video: "/media/roadrunner-mini-real.mp4"
 versions:
   - v: "v1"
     dates: "27 Oct 2026 – present"

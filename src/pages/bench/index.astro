@@ -1,0 +1,96 @@
+---
+import Base from "../../layouts/Base.astro";
+import ProvenanceStrip from "../../components/ProvenanceStrip.astro";
+import ServoBench from "../../explainers/hardware/ServoBench.tsx";
+import HardwareDoctor from "../../explainers/hardware/HardwareDoctor.tsx";
+---
+
+<Base
+  title="Hardware Bench"
+  description="Zero-CLI browser tools for Vulkan Research robots: WebSerial servo ID setup and local flight-log diagnostics."
+>
+  <section class="bench">
+    <span class="eyebrow">Workshop tools · Zero install</span>
+    <h1>Browser hardware bench.</h1>
+    <p class="lede">
+      Configure Feetech STS3215 servos over USB with WebSerial and diagnose Raspberry Pi run logs locally in your
+      browser—no SSH or Python setup required.
+    </p>
+
+    <ProvenanceStrip mode="bench" />
+
+    <div class="guides-strip">
+      <a href="/projects/roadrunner-mini/assembly/" class="gcard">
+        <span class="tag">3D Assembly + Wiring</span>
+        <strong>Build Road Runner Mini</strong>
+        <span>33 step-by-step views, 3D wiring overlays, and smoke-test gate →</span>
+      </a>
+      <a href="/projects/orion/assembly/" class="gcard">
+        <span class="tag">3D Assembly + Wiring</span>
+        <strong>Build Orion V2.1</strong>
+        <span>37 step-by-step views, 3D wiring overlays, and rest-pose zeroing →</span>
+      </a>
+    </div>
+
+    <div class="tool-block">
+      <h2>1. WebSerial Servo Bench</h2>
+      <p class="sub">
+        Plug your Waveshare bus servo adapter straight into your laptop to scan the bus, assign unique IDs one servo at
+        a time, verify bus voltage, and center horns to 2048.
+      </p>
+      <ServoBench client:visible robot="roadrunner-mini" allowSwitch={true} />
+    </div>
+
+    <div class="tool-block">
+      <h2>2. Hardware Doctor (Local Log Analyzer)</h2>
+      <p class="sub">
+        Drop any Road Runner Mini <code>.csv</code> floor log or Orion <code>.jsonl</code> tracking capture to compute
+        2.5–5 Hz rocking, 9–13 Hz buzz, wheel flips, and per-joint tracking lag.
+      </p>
+      <HardwareDoctor client:visible defaultRobot="roadrunner-mini" />
+    </div>
+  </section>
+</Base>
+
+<style>
+  .bench {
+    padding: 32px var(--gutter) 64px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 48px; line-height: 1.08; }
+  .lede {
+    font-family: var(--serif); font-style: italic; font-size: 19px; line-height: 1.48;
+    color: var(--quote); max-width: 64ch;
+  }
+  .guides-strip {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+    max-width: 860px; margin: 6px 0 12px;
+  }
+  .gcard {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
+    border: 1px solid var(--rule); background: var(--paper-warm); color: var(--ink);
+  }
+  .gcard:hover { text-decoration: none; border-color: var(--ink); }
+  .tag { font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--heat); }
+  .gcard strong { font: 19px var(--serif); font-weight: normal; }
+  .gcard span:last-child { font-size: 13px; color: var(--text-2); }
+
+  .tool-block {
+    max-width: 860px;
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  h2 { font-size: 26px; line-height: 1.2; }
+  .sub { font-size: 14px; color: var(--text-2); max-width: 64ch; margin-bottom: 4px; }
+  .sub code { font: 12px var(--mono); background: var(--chip); padding: 1px 4px; border-radius: 3px; }
+
+  @media (max-width: 720px) {
+    h1 { font-size: 34px; }
+    .guides-strip { grid-template-columns: 1fr; }
+  }
+</style>

@@ -6,6 +6,10 @@ import Base from "../../../layouts/Base.astro";
 import AssemblyViewer from "../../../components/AssemblyViewer.astro";
 import Step from "../../../components/AssemblyStep.astro";
 import ReadingMap from "../../../components/ReadingMap.astro";
+import BuildProgressBar from "../../../components/hardware/BuildProgressBar.astro";
+import SmokeTestGate from "../../../components/hardware/SmokeTestGate.astro";
+import ServoBench from "../../../explainers/hardware/ServoBench.tsx";
+import HardwareDoctor from "../../../explainers/hardware/HardwareDoctor.tsx";
 import { projectUrl } from "../../../lib/content";
 
 const MODEL = "/models/orion-v2.glb";
@@ -82,12 +86,14 @@ const headings = [
       <p class="note">
         On a wide screen, the 3D view beside the steps follows along as you scroll. Parts added in the current step are
         orange, printed parts are white and bought parts such as servos and boards are grey. Drag the view to turn it.
-        Cables aren't in the 3D model; the text says where they go.
+        Use <b>Show wiring</b> on the 3D view (auto-enabled on wiring steps) to make the shell see-through and inspect
+        power, servo-bus, and head cables in 3D.
       </p>
     </header>
 
     <div class="layout">
       <div class="steps">
+        <BuildProgressBar project="orion" total={TITLES.length} />
         <div class="map-slot"><ReadingMap headings={headings} /></div>
 
         <section class="prep" id="before-you-start" aria-labelledby="before-title">
@@ -236,6 +242,7 @@ sudo reboot</code></pre>
             <li>Unplug the servo, label it with tape (“2 shoulder”), and repeat for the other four. The joint names are <code>base_yaw_joint</code>, <code>shoulder_pitch_joint</code>, <code>elbow_pitch_joint</code>, <code>head_pitch_joint</code> (wrist) and <code>head_roll_joint</code> (neck).</li>
           </ol>
           <p class="warn"><b>One at a time</b> If it says “Expected exactly one servo”, more than one servo is plugged in, or none is (check the 6 V supply). If it says “Expected one USB servo adapter”, the servo board's USB cable isn't connected.</p>
+          <ServoBench client:visible robot="orion" />
         </Step>
 
         <h2 class="stage" id={stage(2).id}><span>Stage 2 of 5 · steps {stage(2).from}–{stage(2).to}</span>{stage(2).title}</h2>
@@ -279,7 +286,7 @@ sudo reboot</code></pre>
           <p class="tip"><b>Why the washers</b> They keep the metal screw heads off the board's circuitry and stop the short screws reaching the bottom of their holes.</p>
         </Step>
 
-        <Step n={10} title={t(10)} parts={boards} focus={["pi", "cooler", "servoboard"]} frame="all" from={[0, 50, 0]} image={still(10)} alt="The electronics tray on its own, with the Raspberry Pi, its cooler and the servo board, highlighted, mounted on top."
+        <Step n={10} title={t(10)} parts={boards} focus={["pi", "cooler", "servoboard"]} frame="all" from={[0, 50, 0]} wiring="logic,servos" image={still(10)} alt="The electronics tray on its own, with the Raspberry Pi, its cooler and the servo board, highlighted, mounted on top."
           hardware={[{ qty: 4, item: "M2.5 × 4 screws (Raspberry Pi)" }, { qty: 4, item: "M2 × 6 screws (servo board)" }, { qty: 4, item: "M3 × 6 button-head screws (tray to shell)" }]}>
           <ol>
             <li>Screw the Pi to the tray (03) with four <b>M2.5 × 4</b> into its 3 mm posts.</li>
@@ -290,7 +297,7 @@ sudo reboot</code></pre>
           </ol>
         </Step>
 
-        <Step n={11} title={t(11)} parts={withPanels} focus={["05", "06"]} view="back" from={[0, 0, -60]} image={still(11)} alt="The power inlet panel and USB panel, highlighted, at the back of the base."
+        <Step n={11} title={t(11)} parts={withPanels} focus={["05", "06"]} view="back" from={[0, 0, -60]} wiring="power" image={still(11)} alt="The power inlet panel and USB panel, highlighted, at the back of the base."
           hardware={[{ qty: 8, item: "M3 × 8 button-head screws" }, { qty: 2, item: "Cable ties, 2.5 mm" }]}>
           <p>The power panel (05) has one shared opening for both power leads: the Pi's USB-C supply and the 6 V servo supply. The other panel (06) gives access to the Pi's Ethernet and USB.</p>
           <ol>
@@ -481,7 +488,7 @@ sudo reboot</code></pre>
           </ol>
         </Step>
 
-        <Step n={31} title={t(31)} parts={withHead} image={still(31)} alt="The lamp with its head, before the front goes on. The head's cables run from here down to the base.">
+        <Step n={31} title={t(31)} parts={withHead} wiring="head" image={still(31)} alt="The lamp with its head, before the front goes on. The head's cables run from here down to the base.">
           <p>Three sets of wires leave the head and go down to the base. Route them now, with the cassette held just in front of the head.</p>
           <ol>
             <li><b>Camera:</b> lead the camera's ribbon out of the back of the head and down the outside of the lamp to the back of the base. Join it to the 500 mm Pi 5 camera cable with the cable joiner. Pass the cable in through one of the openings in the rear panels and plug it into the Pi's camera socket.</li>
@@ -511,7 +518,7 @@ sudo reboot</code></pre>
 
         <h2 class="stage" id={stage(5).id}><span>Stage 5 of 5 · steps {stage(5).from}–{stage(5).to}</span>{stage(5).title}</h2>
 
-        <Step n={34} title={t(34)} parts={withFront} image={still(34)} alt="The assembled lamp without its joint caps or bottom cover.">
+        <Step n={34} title={t(34)} parts={withFront} wiring="all" image={still(34)} alt="The assembled lamp without its joint caps or bottom cover.">
           <p>Before closing anything, check every connection against this list with both supplies unplugged.</p>
           <table>
             <thead><tr><th>Connection</th><th>Made in</th></tr></thead>
@@ -526,6 +533,7 @@ sudo reboot</code></pre>
             </tbody>
           </table>
           <p>Move every joint gently by hand through its full range one more time. Nothing should pull tight or catch.</p>
+          <SmokeTestGate robot="orion" />
         </Step>
 
         <Step n={35} title={t(35)} parts={withCaps} focus={["22"]} from={[0, 0, 0]} image={still(35)} alt="The six joint caps, highlighted, at the shoulder, elbow and wrist."
@@ -581,6 +589,7 @@ sudo reboot</code></pre>
             </tbody>
           </table>
           <p>After a successful zero, <code>oriond --check</code> should show all five joints close to 0. If one is far off, the lamp probably wasn't in the rest pose: fold it again and repeat.</p>
+          <HardwareDoctor client:visible defaultRobot="orion" />
         </section>
 
         <section class="prep" id="final-checks" aria-labelledby="checks-title">
@@ -605,7 +614,7 @@ sudo reboot</code></pre>
             <button type="button" data-viewer-go="1" aria-label="Next step">→</button>
             <button type="button" data-viewer-close>Close</button>
           </div>
-          <AssemblyViewer model={MODEL} label="3D view of Orion showing the parts for the current step" />
+          <AssemblyViewer model={MODEL} wiring="orion" label="3D view of Orion showing the parts for the current step" />
         </div>
       </aside>
     </div>
@@ -703,6 +712,7 @@ sudo reboot</code></pre>
     from: el.dataset.from ? (el.dataset.from.split(",").map(Number) as [number, number, number]) : undefined,
     view: el.dataset.view as "front" | "back" | "below" | undefined,
     frame: el.dataset.frame as "focus" | "all" | undefined,
+    wiring: el.dataset.wiring || undefined,
   });
 
   if (capture) {

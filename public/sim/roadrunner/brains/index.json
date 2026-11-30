@@ -1,0 +1,26 @@
+[
+  {
+    "id": "drive_039",
+    "label": "drive_039 \u00b7 Graduated",
+    "badge": "Fixed",
+    "summary": "Trained with 2 cm hold dead-zone, clipped pitch wobble, stepped commands, and 50/50 report-card survival."
+  },
+  {
+    "id": "drive_026",
+    "label": "drive_026 \u00b7 Deadband Hunt",
+    "badge": "Bug",
+    "summary": "Before the 2 cm hold flat-zone: tries to reach 0.000 m and hunts +/-5 cm across the 0.04 wheel deadband."
+  },
+  {
+    "id": "drive_023",
+    "label": "drive_023 \u00b7 Slow Creep",
+    "badge": "Bug",
+    "summary": "Early driving checkpoint before hold-penalty & wobble tuning; watch drift and rocking on hardware disturbances."
+  },
+  {
+    "id": "drive_031",
+    "label": "drive_031 \u00b7 Pre-Timing Fix",
+    "badge": "Checkpoint",
+    "summary": "Trained before two-tap hip-velocity timing and stepped command stairs were added in drive_038/039."
+  }
+]

@@ -1,0 +1,81 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import BuildSubmitForm from "../../explainers/community/BuildSubmitForm";
+import { fmtDate, getProjects, projectUrl } from "../../lib/content";
+import "../../explainers/community/community.css";
+
+const [buildsRaw, projects] = await Promise.all([getCollection("builds"), getProjects()]);
+const projectNames = new Map(projects.map((p) => [p.id, p.data.name]));
+const builds = buildsRaw.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+---
+
+<Base
+  title="Community Builds"
+  description="Real builds of Orion and Road Runner Mini from makers and robotics labs, plus how to add your own unit to the registry."
+>
+  <section class="builds-page">
+    <span class="eyebrow">Builder flywheel · Serial registry</span>
+    <h1>Community Builds</h1>
+    <p class="lede">
+      Reference units and builder reproductions across Orion and Road Runner Mini—complete with CAD revisions, hardware
+      modifications, and build notes. Built one yourself? <a href="#submit">Submit your build below →</a>
+    </p>
+
+    <div class="bld-grid">
+      {builds.map((b) => {
+        const d = b.data;
+        const projName = projectNames.get(d.robot.id) ?? d.robot.id;
+        return (
+          <article class="bld-card">
+            <div class="bld-media">
+              {d.video ? (
+                <video src={d.video} poster={d.photo} muted loop playsinline autoplay aria-label={d.title} />
+              ) : (
+                <img src={d.photo} alt={d.title} loading="lazy" />
+              )}
+              <span class="bld-serial">{d.serial} · CAD {d.cadRev}</span>
+            </div>
+            <div class="bld-body">
+              <div class="bld-meta">
+                <span><a href={projectUrl(d.robot.id)}>{projName}</a></span>
+                <span class="bld-status">{d.status}</span>
+              </div>
+              <h2>{d.title}</h2>
+              <p class="bld-summary">{d.summary}</p>
+              {d.mods.length > 0 && (
+                <ul class="bld-mods">
+                  {d.mods.map((m) => <li>{m}</li>)}
+                </ul>
+              )}
+              <div class="bld-foot">
+                <span>{d.builder} · {d.location}</span>
+                <span>{fmtDate(d.date)}</span>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <BuildSubmitForm client:visible />
+  </section>
+</Base>
+
+<style>
+  .builds-page {
+    padding: 32px var(--gutter) 64px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  h1 { font-size: 48px; line-height: 1.08; }
+  .lede {
+    font-family: var(--serif); font-style: italic; font-size: 19px; line-height: 1.48;
+    color: var(--quote); max-width: 64ch;
+  }
+  @media (max-width: 720px) {
+    h1 { font-size: 34px; }
+  }
+</style>

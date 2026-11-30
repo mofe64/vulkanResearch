@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CurvePlot from "../kit/CurvePlot";
 import RobotView from "../kit/RobotView";
 import Scrubber from "../kit/Scrubber";
 import { compileMotion, type Trajectory } from "../kit/compiler";
 import {
-  JOINT_INFO, JOINTS, JOINTS_BASE_UP, LIMITS, MOTIONS, POSES, STYLES, deg, motionYaml, zeros,
+  clampToLimits, JOINT_INFO, JOINTS, JOINTS_BASE_UP, LIMITS, MOTIONS, POSES, STYLES, deg, motionYaml, zeros,
   type JointName, type Motion, type Positions,
 } from "../kit/orion";
 import { stateAt, usePlayback, useOnScreen } from "../kit/playback";
@@ -15,6 +15,45 @@ interface Frame {
   pose: Positions;
   duration: number;
   arrival: "through" | "settle";
+}
+
+function encodeMotionShare(frames: Frame[], style: string): string {
+  const payload = {
+    s: style,
+    f: frames.map((fr) => ({
+      p: JOINTS.map((j) => Number(fr.pose[j].toFixed(4))),
+      d: Number(fr.duration.toFixed(2)),
+      a: fr.arrival === "through" ? 0 : 1,
+    })),
+  };
+  return btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeMotionShare(hash: string): { style: string; frames: Frame[] } | null {
+  const m = /^#?motion=([A-Za-z0-9_-]+)$/.exec(hash.trim());
+  if (!m) return null;
+  try {
+    const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/") + "===".slice((m[1].length + 3) % 4);
+    const parsed = JSON.parse(atob(b64)) as { s?: string; f?: { p?: number[]; d?: number; a?: number }[] };
+    if (!Array.isArray(parsed.f) || parsed.f.length === 0 || parsed.f.length > 16) return null;
+    const style = STYLES.some((st) => st.name === parsed.s) ? parsed.s! : "attentive";
+    const frames: Frame[] = parsed.f.map((item) => {
+      const pose = { ...POSES.home.positions };
+      JOINTS.forEach((j, idx) => {
+        const raw = item.p?.[idx];
+        if (typeof raw === "number" && Number.isFinite(raw)) pose[j] = clampToLimits(j, raw);
+      });
+      const rawDur = typeof item.d === "number" && Number.isFinite(item.d) ? item.d : 0.8;
+      return {
+        pose,
+        duration: Math.max(0.1, Math.min(3.0, rawDur)),
+        arrival: item.a === 0 ? "through" : "settle",
+      };
+    });
+    return { style, frames };
+  } catch {
+    return null;
+  }
 }
 
 const STARTERS = Object.values(MOTIONS).filter((m) => m.space === "absolute" && m.keyframes.length > 1);
@@ -54,10 +93,21 @@ export default function MotionLab() {
   const [traj, setTraj] = useState<Trajectory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [sharedRestored, setSharedRestored] = useState(false);
   const [box, onScreen] = useOnScreen();
   const play = usePlayback(traj, { active: onScreen });
   const showing = traj && (play.playing || play.t > 0) ? stateAt(traj, play.t).positions : q;
   const file = useMemo(() => toMotion(frames, style), [frames, style]);
+
+  useEffect(() => {
+    const decoded = decodeMotionShare(window.location.hash);
+    if (!decoded) return;
+    setStyle(decoded.style);
+    setFrames(decoded.frames);
+    setQ({ ...decoded.frames[0].pose });
+    setSharedRestored(true);
+  }, []);
 
   const edit = (patch: Partial<Frame>) => {
     if (selected === null) return;
@@ -158,6 +208,7 @@ export default function MotionLab() {
         </div>
 
         {error && <p className="lx-error"><b>Orion refused this motion:</b> {error}</p>}
+        {sharedRestored && <p className="lx-note">Loaded shared motion from URL hash — click <b>Compile and play</b> to run it.</p>}
         {traj && (
           <>
             <Scrubber t={play.t} duration={traj.duration_seconds} playing={play.playing} onPlay={play.play} onPause={play.pause} onSeek={play.seek} marks={keyframeTimes(traj)} />
@@ -184,6 +235,45 @@ export default function MotionLab() {
             </div>
           </>
         )}
+
+        <div className="lx-row">
+          <button
+            type="button"
+            className="lx-btn"
+            onClick={async () => {
+              const token = encodeMotionShare(frames, style);
+              const url = `${window.location.pathname}#motion=${token}`;
+              window.history.replaceState(null, "", url);
+              try {
+                await navigator.clipboard.writeText(`${window.location.origin}${url}`);
+              } catch {
+                // ignore headless clipboard refusal
+              }
+              setCopiedShare(true);
+              setTimeout(() => setCopiedShare(false), 1800);
+            }}
+          >
+            {copiedShare ? "Share link copied ✓" : "Copy share link"}
+          </button>
+          <button
+            type="button"
+            className="lx-btn"
+            onClick={() => {
+              const yaml = `${motionYaml(file.motion)}\n# poses.yaml additions\n${Object.entries(file.poses)
+                .map(([n, p]) => `  ${n}:\n    positions: {${JOINTS.map((j) => `${j}: ${p[j].toFixed(4)}`).join(", ")}}\n`)
+                .join("")}`;
+              const blob = new Blob([yaml], { type: "text/yaml;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "my_motion.yaml";
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Download YAML
+          </button>
+        </div>
 
         <details className="lx-file">
           <summary>See it as Orion's motion file</summary>

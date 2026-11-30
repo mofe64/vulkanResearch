@@ -1,0 +1,33 @@
+{
+  "syncedAt": "2026-11-30",
+  "checks": {
+    "roadrunnerParity": "5.205e-7",
+    "roadrunnerClosedLoop": "4/4 pass",
+    "logDoctorParity": "100% match"
+  },
+  "robots": {
+    "orion": {
+      "cadRev": "V2.1",
+      "commit": "4f745d9",
+      "modelKb": 1094,
+      "videoKb": 865,
+      "printedParts": 26,
+      "servos": 5,
+      "simEngine": "Rust WASM trajectory compiler",
+      "repoUrl": "https://github.com/mofe64/orion"
+    },
+    "roadrunner-mini": {
+      "cadRev": "S72",
+      "commit": "2c74b57",
+      "brain": "drive_039",
+      "policyHz": 50,
+      "modelKb": 997,
+      "simGlbKb": 416,
+      "videoKb": 946,
+      "printedParts": 18,
+      "servos": 8,
+      "simEngine": "MuJoCo-WASM 2 ms + 50 Hz PPO",
+      "repoUrl": "https://github.com/mofe64/roadRunnerMiniV1"
+    }
+  }
+}

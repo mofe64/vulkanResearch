@@ -8,6 +8,10 @@ import Base from "../../../layouts/Base.astro";
 import AssemblyViewer from "../../../components/AssemblyViewer.astro";
 import Step from "../../../components/AssemblyStep.astro";
 import ReadingMap from "../../../components/ReadingMap.astro";
+import BuildProgressBar from "../../../components/hardware/BuildProgressBar.astro";
+import SmokeTestGate from "../../../components/hardware/SmokeTestGate.astro";
+import ServoBench from "../../../explainers/hardware/ServoBench.tsx";
+import HardwareDoctor from "../../../explainers/hardware/HardwareDoctor.tsx";
 import { projectUrl } from "../../../lib/content";
 
 const MODEL = "/models/roadrunner-mini-v1.glb";
@@ -101,12 +105,14 @@ const headings = [
       <p class="note">
         On a wide screen, the 3D view beside the steps follows along as you scroll. Parts added in the current step are
         orange, printed parts are white and bought parts such as servos and boards are grey. Drag the view to turn it.
-        Cables and wires aren't in the 3D model; the text says where they go.
+        Use <b>Show wiring</b> on the 3D view (auto-enabled on wiring steps) to make the shell see-through and inspect
+        power, Bus 1 / Bus 2 servos, and logic cables in 3D.
       </p>
     </header>
 
     <div class="layout">
       <div class="steps">
+        <BuildProgressBar project="roadrunner-mini" total={TITLES.length} />
         <div class="map-slot"><ReadingMap headings={headings} /></div>
 
         <section class="prep" id="before-you-start" aria-labelledby="before-title">
@@ -241,6 +247,7 @@ python3 -m venv .venv
             <li>Label each servo with tape as you go (“4 hip FL”). Use the ID table above: hips 3 to 6, head 1 and 2, wheels 11 and 12.</li>
           </ol>
           <p class="warn"><b>Easy to mix up</b> The four hip servos look identical and their IDs aren't in a simple left-to-right order. A swapped pair won't show up until calibration, when the legs move the wrong way. The tape labels are worth it.</p>
+          <ServoBench client:visible robot="roadrunner-mini" />
         </Step>
 
         <h2 class="stage" id={stage(2).id}><span>Stage 2 of 5 · steps {stage(2).from}–{stage(2).to}</span>{stage(2).title}</h2>
@@ -279,7 +286,7 @@ python3 -m venv .venv
           <p>The four hip servos are the robot's legs. Every newton of force that holds the robot up goes through these sixteen small screws, so take the time to seat each one properly.</p>
         </Step>
 
-        <Step n={7} title={t(7)} parts={withSplice} focus={["xt60"]} from={[-40, 0, 0]} view="right" frame="all" image={still(7)} alt="The XT60 power splice, highlighted, in the right side bay of the chassis."
+        <Step n={7} title={t(7)} parts={withSplice} focus={["xt60"]} from={[-40, 0, 0]} view="right" frame="all" wiring="power" image={still(7)} alt="The XT60 power splice, highlighted, in the right side bay of the chassis."
           hardware={[{ qty: 3, item: "XT60 connector pairs" }, { qty: "2 m", item: "16 AWG silicone wire (1 m red, 1 m black)" }, { qty: 1, item: "Heat-shrink tubing & cable ties" }]}>
           <p>The splice is the main power junction: it takes battery voltage from the 10 A fuse and splits it three ways—straight to the wheel bus (Bus 2) and into the two UBECs (5.2 V for the Pi and 7.4 V for Bus 1). It lives in the right side bay beside the battery cradle, and the tray closes that bay off, so build and fit it now.</p>
           <ol>
@@ -453,7 +460,7 @@ python3 -m venv .venv
           <p class="tip"><b>The open channel</b> In front of the adapters is a 35 mm channel with nothing in it. It is there on purpose: a straight USB-C plug and the bend in its cable need that much room. Lay the USB cables and the adapters' power wires in it.</p>
         </Step>
 
-        <Step n={24} title={t(24)} parts={bodyUbecs} focus={["ubec1", "ubec2"]} from={[0, 40, 0]} frame="all" image={still(24)} alt="The body with legs hidden and the two UBECs, highlighted, strapped at the front of the upper deck."
+        <Step n={24} title={t(24)} parts={bodyUbecs} focus={["ubec1", "ubec2"]} from={[0, 40, 0]} frame="all" wiring="power,logic" image={still(24)} alt="The body with legs hidden and the two UBECs, highlighted, strapped at the front of the upper deck."
           hardware={[{ qty: 4, item: "Cable ties, 2.5 mm, 150 mm" }, { qty: 1, item: "Double-sided foam tape" }]}>
           <ol>
             <li>Set each UBEC's output as its instructions describe: <b>UBEC 1 to 5.2 V</b> for the Pi and <b>UBEC 2 to 7.4 V</b> for bus 1. Mark them so you can't mix them up.</li>
@@ -522,7 +529,7 @@ python3 -m venv .venv
           </ol>
         </Step>
 
-        <Step n={31} title={t(31)} parts={ALL} frame="all" image={still(31)} alt="The finished robot. The wiring diagrams below show every power, servo-bus and data connection.">
+        <Step n={31} title={t(31)} parts={ALL} frame="all" wiring="all" image={still(31)} alt="The finished robot. The wiring diagrams below show every power, servo-bus and data connection.">
           <p>With the <b>battery still disconnected</b>, trace and plug in every power, servo-bus and data cable. The robot has two completely separate power rails and servo buses: 7.4 V on Bus 1, and full 3S battery voltage (up to 12.6 V) on Bus 2.</p>
 
           <figure class="diagram" role="img" aria-label="Full Road Runner Mini wiring diagram: battery through 10 A fuse to XT60 splice, feeding UBEC 1 at 5.2 V to Pi 5 GPIO, UBEC 2 at 7.4 V to adapter 1 and the six STS3215 servos, and direct battery voltage to adapter 2 and the two wheel servos, plus USB and I2C connections from the Pi.">
@@ -729,8 +736,9 @@ python3 -m venv .venv
           <p class="warn"><b>Never</b> connect battery voltage to adapter 1, and never connect the two servo buses together. The hip and head servos are 7.4 V servos, and a full 3S battery at 12.6 V will destroy them.</p>
         </Step>
 
-        <Step n={32} title={t(32)} parts={ALL} frame="all" image={still(32)} alt="The finished robot, ready for its first power-up.">
+        <Step n={32} title={t(32)} parts={ALL} frame="all" wiring="power,servos" image={still(32)} alt="The finished robot, ready for its first power-up.">
           <p>Check the voltages before any servo or the Pi sees them. A UBEC set wrong is the one mistake here that can't be undone.</p>
+          <SmokeTestGate robot="roadrunner-mini" />
           <ol>
             <li>Move each leg and the head by hand through their range. Nothing should rub or catch.</li>
             <li>With the UBEC outputs and both adapters' screw terminals still disconnected, connect the battery and measure each UBEC's output with the multimeter: <b>UBEC 1 must read 5.2 V</b> and <b>UBEC 2 must read 7.4 V</b>.</li>
@@ -768,6 +776,7 @@ python3 -m venv .venv
               <tr><td>“Battery low” warning</td><td>The pack is at 10.8 V</td><td>Finish up; at 10.5 V the program stops. Charge the battery.</td></tr>
             </tbody>
           </table>
+          <HardwareDoctor client:visible defaultRobot="roadrunner-mini" />
         </section>
 
         <section class="prep" id="final-checks" aria-labelledby="checks-title">
@@ -792,7 +801,7 @@ python3 -m venv .venv
             <button type="button" data-viewer-go="1" aria-label="Next step">→</button>
             <button type="button" data-viewer-close>Close</button>
           </div>
-          <AssemblyViewer model={MODEL} label="3D view of Road Runner Mini showing the parts for the current step" />
+          <AssemblyViewer model={MODEL} wiring="roadrunner-mini" label="3D view of Road Runner Mini showing the parts for the current step" />
         </div>
       </aside>
     </div>
@@ -893,6 +902,7 @@ python3 -m venv .venv
     from: el.dataset.from ? (el.dataset.from.split(",").map(Number) as [number, number, number]) : undefined,
     view: el.dataset.view as "front" | "back" | "below" | "left" | "right" | undefined,
     frame: el.dataset.frame as "focus" | "all" | undefined,
+    wiring: el.dataset.wiring || undefined,
   });
 
   if (capture) {

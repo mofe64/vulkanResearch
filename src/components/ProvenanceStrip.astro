@@ -1,0 +1,93 @@
+---
+import manifest from "../data/robot-manifest.json";
+
+interface Props {
+  robot?: string;
+  mode?: "project" | "bench";
+}
+
+const { robot, mode = "project" } = Astro.props;
+const orion = manifest.robots.orion;
+const rr = manifest.robots["roadrunner-mini"];
+const target = robot === "orion" ? orion : robot === "roadrunner-mini" ? rr : null;
+---
+
+{(mode === "bench" || target) && (
+  <div class="prov-strip" role="note" aria-label="Verified hardware build provenance">
+    <span class="prov-badge">
+      <span class="prov-dot" aria-hidden="true" />
+      Synced from repo · {manifest.syncedAt}
+    </span>
+
+    {mode === "bench" ? (
+      <div class="prov-items">
+        <span>Road Runner Mini <b>CAD {rr.cadRev}</b> · <code>{rr.commit}</code></span>
+        <span>Orion <b>CAD {orion.cadRev}</b> · <code>{orion.commit}</code></span>
+        <span>RL parity <b>{manifest.checks.roadrunnerParity}</b> · {manifest.checks.roadrunnerClosedLoop}</span>
+        <span>Log Doctor vs Python <b>{manifest.checks.logDoctorParity}</b></span>
+      </div>
+    ) : robot === "roadrunner-mini" ? (
+      <div class="prov-items">
+        <span>CAD <b>{rr.cadRev}</b> ({rr.printedParts} printed · {rr.servos} servos)</span>
+        <span>Brain <b>{rr.brain}</b> ({rr.policyHz} Hz)</span>
+        <span>Parity <b>{manifest.checks.roadrunnerParity}</b> · {manifest.checks.roadrunnerClosedLoop}</span>
+        <span>Sim GLB <b>{rr.simGlbKb} KB</b> · <a href={rr.repoUrl} target="_blank" rel="noopener"><code>{rr.commit}</code> ↗</a></span>
+      </div>
+    ) : (
+      <div class="prov-items">
+        <span>CAD <b>{orion.cadRev}</b> ({orion.printedParts} printed · {orion.servos} servos)</span>
+        <span>Motion <b>{orion.simEngine}</b></span>
+        <span>3D GLB <b>{orion.modelKb} KB</b> · Video <b>{orion.videoKb} KB</b></span>
+        <span>Commit <a href={orion.repoUrl} target="_blank" rel="noopener"><code>{orion.commit}</code> ↗</a></span>
+      </div>
+    )}
+  </div>
+)}
+
+<style>
+  .prov-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    border-left: 3px solid #2f7d4f;
+    background: var(--paper-warm);
+    font-size: 12px;
+    color: var(--text-2);
+    max-width: 860px;
+  }
+  .prov-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 11px var(--mono);
+    color: #2f7d4f;
+    white-space: nowrap;
+  }
+  .prov-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #2f7d4f;
+  }
+  .prov-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  .prov-items b {
+    font-weight: normal;
+    color: var(--ink);
+  }
+  .prov-items code {
+    font: 11px var(--mono);
+    background: var(--chip);
+    padding: 0 4px;
+    border-radius: 2px;
+  }
+  .prov-items a {
+    color: var(--link);
+  }
+</style>

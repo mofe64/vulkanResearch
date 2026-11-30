@@ -1,0 +1,87 @@
+---
+title: "How do five-bar legs crouch?"
+project: roadrunner-mini
+order: 2
+summary: "Closed-loop kinematics, law of cosines, and how mirrored hip offsets let both legs crouch smoothly without wasting servo torque."
+covers: ["Five-bar geometry", "Law of cosines", "Singularities", "Rate-limited hip slew"]
+recap:
+  - "Two hip servos share every squat through a closed five-bar loop: 60 mm upper links drive 100 mm lower links meeting at the wheel axle."
+  - "Solving the law of cosines turns any target leg height (65–140 mm) into exact symmetrical hip angles."
+  - "Because both knees stay mirrored in software, RL only has to output small ±0.35 rad balance tweaks on top."
+---
+import Section from "../../../components/learn/Section.astro";
+import Term from "../../../components/learn/Term.astro";
+import Fact from "../../../components/learn/Fact.astro";
+import UnderTheHood from "../../../components/learn/UnderTheHood.astro";
+import Predict from "../../../components/learn/Predict.astro";
+import FiveBarLab from "../../../explainers/roadrunner/FiveBarLab.tsx";
+
+<p class="intro">
+Road Runner Mini doesn't have motorized knees. Instead, two <Term id="servo">servos</Term> sit side by side inside each
+hip and push two symmetrical upper bars that close back together at the wheel axle—forming a
+<Term id="five-bar">five-bar linkage</Term>. Putting every heavy motor inside the torso keeps the legs feather-light so
+the robot can absorb bumps and crouch in milliseconds.
+</p>
+
+<Section>
+
+## Try the live five-bar leg
+
+Drag the orange wheel axle in the diagram—or scrub **Height h** and **Axle fore/aft**—to watch both hip angles update
+in real time. Switch on the **RL hip offset** slider at the bottom to see how adding equal <Term id="radian">radian</Term>
+offsets to both hips rocks the wheel axle forward and back for pitch balance.
+
+<div slot="stage"><FiveBarLab client:visible /></div>
+
+Each leg forms two mirroring triangles locked together at the axle:
+- **Chassis base:** front and rear hip axes sit `50 mm` apart (`HIP_DX = ±25 mm`).
+- **Upper links (`L1`):** `60 mm` arms driven directly by two STS3215 hip servos.
+- **Lower links (`L2`):** `100 mm` links meeting at the free-pivoting wheel axle (`radius = 35 mm`).
+
+Because both sides push together around the closed loop, each lifting servo only has to carry half the leg torque, and
+there is zero cantilevered motor mass slamming into the floor at the ankle.
+
+</Section>
+
+<Section>
+
+## How height turns into servo angles
+
+Instead of teaching a neural network trigonometry from scratch, we pre-solve exact nominal hip angles across the full
+crouch table using the <Term id="law-of-cosines">law of cosines</Term>.
+
+For an axle sitting distance `d = sqrt(25² + h²)` below each hip, the interior hip angle `a` inside the
+`(60 mm, d, 100 mm)` triangle is fixed solely by link lengths:
+
+`cos(a) = (L1² + d² − L2²) / (2 · L1 · d)`
+
+From that single scalar `a`, the front knee angles forward (`θ_f = −(φ + a)`) and the rear knee mirrors backward
+(`θ_r = −θ_f`). On the robot, a `76`-point lookup table interpolates smooth targets at `50 Hz`.
+
+<Predict question="As Road Runner Mini stands taller toward 155 mm, what happens to the angle μ between the two lower links at the axle?" options={["It stays constant at 90°", "It shrinks toward a straight-line singularity"]} answer={1}>
+It shrinks. Near full extension (d approaching L1 + L2 = 160 mm), the knees nearly straighten out and small vertical motions require huge servo angle changes—losing mechanical leverage.
+</Predict>
+
+<Fact label="On Road Runner Mini">Nominal crouching spans 80 mm (tucked low) to 135 mm (tall stance), leaving a comfortable 25 mm safety buffer short of the 160 mm kinematic lockup.</Fact>
+
+</Section>
+
+<Section>
+
+## Protecting gears with a slew cap and soft flex
+
+In simulation, ideal links follow position targets instantaneously. On real printed PETG/PLA arms and STS3215 gearboxes,
+each joint carries roughly `±0.5°` of gear <Term id="backlash">backlash</Term> and finite structural stiffness
+(`~20 Nm/rad`). Commanding discontinuous jumps shakes the five-bar frame at `9–13 Hz`.
+
+To keep real leg commands silky smooth, Road Runner Mini enforces two strict <Term id="limit">limits</Term>:
+1. **RL offset bound:** the neural policy can only add `±0.35 rad` (`±20°`) on top of the nominal crouch height.
+2. **Slew rate cap:** hip targets cannot step faster than `4.0 rad/s` (`0.08 rad` per `20 ms` policy tick).
+
+<UnderTheHood>
+In `sim/build_model_v03.py`, `leg_angles(h)` builds the analytical nominal pose table and MuJoCo closes the five-bar
+loop via `<connect name="fivebar_L" site1="tip_r_L" site2="axle_L"/>`. At runtime, `robot/controller.py` interpolates
+`pose_h` / `pose_hips` before clipping hip slew to `hip_max_speed / policy_hz`.
+</UnderTheHood>
+
+</Section>
