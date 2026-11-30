@@ -1,0 +1,333 @@
+/* Open Robotics Academy UI: progress tracker, guided tracks, concept map, lesson completion. */
+
+.acad-tracker {
+  display: grid;
+  gap: 14px;
+  max-width: 860px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  background: var(--paper-warm);
+  margin: 12px 0 8px;
+}
+
+.acad-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.acad-meter-wrap {
+  display: grid;
+  gap: 5px;
+  min-width: min(360px, 100%);
+  flex: 1;
+}
+
+.acad-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.acad-meter-head b {
+  font: 12px var(--mono);
+  font-weight: normal;
+  color: var(--heat);
+}
+
+.acad-bar {
+  height: 7px;
+  background: #e7e3db;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.acad-bar-fill {
+  height: 100%;
+  background: var(--heat);
+  transition: width 0.2s ease;
+}
+
+.acad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.acad-link-btn {
+  font: 12px var(--sans);
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.acad-link-btn:hover {
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+}
+
+.acad-reset {
+  font: 11px var(--sans);
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.acad-reset:hover {
+  color: var(--heat);
+}
+
+.acad-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.acad-tab {
+  font: 12px var(--sans);
+  padding: 5px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.acad-tab:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.acad-tab[aria-selected="true"] {
+  border-color: var(--heat);
+  background: #fdf0e9;
+  color: var(--heat);
+}
+
+.acad-track-note {
+  font-size: 13px;
+  color: var(--text-2);
+  margin: 0;
+}
+
+.acad-track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.acad-track-step {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 3px;
+}
+
+.acad-track-step:hover {
+  border-color: var(--ink);
+  text-decoration: none;
+}
+
+.acad-track-step.is-done {
+  border-left: 3px solid #2f7d4f;
+}
+
+.acad-step-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 10px var(--mono);
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.acad-step-meta .done {
+  color: #2f7d4f;
+}
+
+.acad-step-title {
+  font: 15px var(--serif);
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.acad-step-go {
+  font-size: 12px;
+  color: var(--link);
+}
+
+/* Lesson footer completion control */
+.acad-complete-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 24px 0 0;
+  max-width: 760px;
+}
+
+.acad-complete-btn {
+  font: 13px var(--sans);
+  padding: 8px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.acad-complete-btn:hover {
+  border-color: var(--heat);
+  color: var(--heat);
+}
+
+.acad-complete-btn[aria-pressed="true"] {
+  border-color: #2f7d4f;
+  background: #eaf4ee;
+  color: #2f7d4f;
+}
+
+.acad-complete-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Concept Map page */
+.cm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0 6px;
+  max-width: 960px;
+}
+
+.cm-search {
+  flex: 1 1 240px;
+  max-width: 340px;
+  font: 14px var(--sans);
+  padding: 7px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.cm-search:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.cm-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cm-pill {
+  font: 12px var(--sans);
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.cm-pill:hover {
+  border-color: var(--ink);
+}
+
+.cm-pill[aria-pressed="true"] {
+  border-color: var(--heat);
+  background: #fdf0e9;
+  color: var(--heat);
+}
+
+.cm-count {
+  font: 12px var(--mono);
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+
+.cm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  max-width: 1120px;
+}
+
+.cm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  scroll-margin-top: 24px;
+}
+
+.cm-card:target,
+.cm-card.is-highlighted {
+  border-color: var(--heat);
+  border-left: 3px solid var(--heat);
+  background: #fdf8f5;
+}
+
+.cm-cat {
+  font: 10px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--heat);
+}
+
+.cm-card h2 {
+  font: 20px var(--serif);
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.cm-card p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #444;
+  margin: 0;
+}
+
+.cm-links {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cm-links a {
+  color: var(--link);
+}

@@ -1,0 +1,140 @@
+<mujoco model="roadrunner_mini">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <default>
+    <geom contype="1" conaffinity="1" friction="0.9 0.005 0.0001" group="3"/>
+    <default class="link"><geom contype="2" conaffinity="0"/></default>
+    <default class="sts3215">
+      <joint damping="0.49" frictionloss="0.052" armature="0.0037"/>
+      <position kp="98.8" kv="0" forcerange="-1.94 1.94" timeconst="0.024"/>
+    </default>
+    <!-- gear slop: a tiny free joint that can wobble +/-0.5 deg behind the servo -->
+    <default class="backlash"><joint damping="0.01" frictionloss="0" armature="0.0001" limited="true" range="-0.0087 0.0087"/></default>
+    <default class="visual"><geom type="mesh" contype="0" conaffinity="0" group="2" mass="0"/></default>
+    <equality solref="0.004 1"/>
+  </default>
+  <worldbody>
+    <light pos="0.5 -1 2" dir="-0.3 0.5 -1" diffuse="0.9 0.9 0.9"/>
+    <light pos="-1 1 1.5" dir="0.5 -0.5 -1" diffuse="0.4 0.4 0.4"/>
+    <geom name="floor" type="plane" size="3 3 0.1" contype="1" conaffinity="3" group="0" friction="0.5 0.005 0.0001"/>  <!-- low on purpose: MuJoCo uses the larger of the two, so the tyre sets the grip -->
+    <body name="torso" pos="0 0 0.155">
+
+
+
+      <freejoint name="root"/>
+      <site name="imu" pos="0 0 0.02" size="0.004"/>
+      <!-- torso: rounded box, hips at its bottom; one inertial for the Body and the yaw servo -->
+      <inertial pos="-0.0018 0.0000 0.0316" mass="1.3139" diaginertia="2.4453e-03 3.7337e-03 3.0791e-03"/>
+      <geom name="shell" type="box" size="0.059 0.034 0.0575" pos="0 0 0.025" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="box" size="0.059 0.05 0.0415" pos="0 0 0.025" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="box" size="0.075 0.034 0.0415" pos="0 0 0.025" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="0.059 -0.034 0.0665 0.059 0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom name="chin" type="capsule" fromto="0.059 -0.034 -0.0165 0.059 0.034 -0.0165" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="0.059 0.034 -0.0165 0.059 0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="0.059 -0.034 -0.0165 0.059 -0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 -0.034 0.0665 -0.059 0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom name="tail" type="capsule" fromto="-0.059 -0.034 -0.0165 -0.059 0.034 -0.0165" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 0.034 -0.0165 -0.059 0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 -0.034 -0.0165 -0.059 -0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 0.034 0.0665 0.059 0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 0.034 -0.0165 0.059 0.034 -0.0165" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 -0.034 0.0665 0.059 -0.034 0.0665" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom type="capsule" fromto="-0.059 -0.034 -0.0165 0.059 -0.034 -0.0165" size="0.016" mass="0" rgba="0.93 0.90 0.84 1"/>
+      <geom name="bump_front" type="capsule" fromto="0.13 -0.03 0.0 0.13 0.03 0.0" size="0.012" mass="0" rgba="0.9 0.3 0.2 1"/>
+      <geom name="bump_back" type="capsule" fromto="-0.13 -0.03 0.0 -0.13 0.03 0.0" size="0.012" mass="0" rgba="0.9 0.3 0.2 1"/>
+      <geom name="yaw_servo" type="box" size="0.0227 0.0124 0.0189" pos="-0.0085 0 0.1108" rgba="0.2 0.2 0.25 1"/>
+      <body name="neck" pos="0.004 0.0 0.1297">
+        <joint name="head_yaw" class="sts3215" type="hinge" axis="0 0 1" range="-1.571 1.571"/>
+        <geom name="pitch_bracket" class="link" type="box" size="0.012 0.02 0.012" pos="-0.0014 0.0047 0.0146" mass="0.0136" rgba="0.2 0.2 0.25 1"/>
+      <body name="head" pos="0 0 0.0213">
+
+        <joint name="head_pitch" class="sts3215" type="hinge" axis="0 1 0" range="-0.524 0.873"/>
+        <inertial pos="0.0122 0.0011 0.0196" mass="0.2008" diaginertia="2.380e-04 2.233e-04 3.199e-04"/>
+        <geom type="ellipsoid" size="0.04775 0.05 0.0325" pos="0.00175 0 0.0195" mass="0" rgba="0.93 0.90 0.84 1"/>
+        <site name="cam" pos="0.04775 0 0.0325" size="0.003"/>
+      </body>
+      </body>
+      
+      <body name="up_f_L" pos="0.025 0.05500000000000001 0">
+        <joint name="hip_f_L" class="sts3215" type="hinge" axis="0 1 0" range="-2.4 2.4"/>
+        <joint name="hip_f_L_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+        <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.06" size="0.004" mass="0.0071" rgba="0.85 0.85 0.85 1"/>
+        <body name="low_f_L" pos="0 0 -0.06">
+          <joint name="knee_f_L" type="hinge" axis="0 1 0" damping="0.002"/>
+          <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.004" mass="0.0146" rgba="0.85 0.85 0.85 1"/>
+          <body name="axle_L" pos="0 0 -0.1">
+            <geom class="link" type="box" size="0.012 0.0225 0.0175" pos="0.0091 -0.0153 0.0103" mass="0.06" rgba="0.2 0.2 0.25 1"/>
+            <site name="axle_L" pos="0 0 0" size="0.003"/>
+            <body name="wheel_L" pos="0 0.0142 0">
+              <joint name="wheel_L" type="hinge" axis="0 1 0" damping="0.0005" frictionloss="0.022" armature="0.004"/>
+              <joint name="wheel_L_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+              <geom type="cylinder" size="0.035 0.0055" quat="0.7071 0.7071 0 0" mass="0.0114" rgba="0.1 0.1 0.1 1" friction="1.0 0.005 0.0001" condim="3"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="up_r_L" pos="-0.025 0.05500000000000001 0">
+        <joint name="hip_r_L" class="sts3215" type="hinge" axis="0 1 0" range="-2.4 2.4"/>
+        <joint name="hip_r_L_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+        <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.06" size="0.004" mass="0.0071" rgba="0.85 0.85 0.85 1"/>
+        <body name="low_r_L" pos="0 0 -0.06">
+          <joint name="knee_r_L" type="hinge" axis="0 1 0" damping="0.002"/>
+          <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.004" mass="0.0235" rgba="0.85 0.85 0.85 1"/>
+          <site name="tip_r_L" pos="0 0 -0.1" size="0.003"/>
+        </body>
+      </body>
+      
+      <body name="up_f_R" pos="0.025 -0.05500000000000001 0">
+        <joint name="hip_f_R" class="sts3215" type="hinge" axis="0 1 0" range="-2.4 2.4"/>
+        <joint name="hip_f_R_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+        <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.06" size="0.004" mass="0.0071" rgba="0.85 0.85 0.85 1"/>
+        <body name="low_f_R" pos="0 0 -0.06">
+          <joint name="knee_f_R" type="hinge" axis="0 1 0" damping="0.002"/>
+          <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.004" mass="0.0146" rgba="0.85 0.85 0.85 1"/>
+          <body name="axle_R" pos="0 0 -0.1">
+            <geom class="link" type="box" size="0.012 0.0225 0.0175" pos="0.0091 0.0153 0.0103" mass="0.06" rgba="0.2 0.2 0.25 1"/>
+            <site name="axle_R" pos="0 0 0" size="0.003"/>
+            <body name="wheel_R" pos="0 -0.0142 0">
+              <joint name="wheel_R" type="hinge" axis="0 1 0" damping="0.0005" frictionloss="0.022" armature="0.004"/>
+              <joint name="wheel_R_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+              <geom type="cylinder" size="0.035 0.0055" quat="0.7071 0.7071 0 0" mass="0.0114" rgba="0.1 0.1 0.1 1" friction="1.0 0.005 0.0001" condim="3"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="up_r_R" pos="-0.025 -0.05500000000000001 0">
+        <joint name="hip_r_R" class="sts3215" type="hinge" axis="0 1 0" range="-2.4 2.4"/>
+        <joint name="hip_r_R_backlash" class="backlash" type="hinge" axis="0 1 0"/>
+        <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.06" size="0.004" mass="0.0071" rgba="0.85 0.85 0.85 1"/>
+        <body name="low_r_R" pos="0 0 -0.06">
+          <joint name="knee_r_R" type="hinge" axis="0 1 0" damping="0.002"/>
+          <geom class="link" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.004" mass="0.0235" rgba="0.85 0.85 0.85 1"/>
+          <site name="tip_r_R" pos="0 0 -0.1" size="0.003"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <connect name="fivebar_L" site1="tip_r_L" site2="axle_L"/>
+    <connect name="fivebar_R" site1="tip_r_R" site2="axle_R"/>
+  </equality>
+  <actuator>
+    <position name="hip_f_L" joint="hip_f_L" class="sts3215"/>
+    <position name="hip_r_L" joint="hip_r_L" class="sts3215"/>
+    <position name="hip_f_R" joint="hip_f_R" class="sts3215"/>
+    <position name="hip_r_R" joint="hip_r_R" class="sts3215"/>
+    <position name="head_yaw" joint="head_yaw" class="sts3215"/>
+    <position name="head_pitch" joint="head_pitch" class="sts3215"/>
+    <!-- wheels: torque = ctrl - (HS_TORQUE/HS_VEL) * wheel speed, so no torque is left at HS_VEL -->
+    <general name="wheel_L" joint="wheel_L" gainprm="1" biastype="affine" biasprm="0 0 -0.1796" ctrlrange="-2.100 2.100" forcerange="-2.100 2.100"/>
+    <general name="wheel_R" joint="wheel_R" gainprm="1" biastype="affine" biasprm="0 0 -0.1796" ctrlrange="-2.100 2.100" forcerange="-2.100 2.100"/>
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="acc" site="imu"/>
+    <framequat name="torso_quat" objtype="site" objname="imu"/>
+  </sensor>
+  <keyframe>
+    <key name="stand" qpos="0 0 0.155 1 0 0 0  0 0  -0.7388325212722737 0 1.451765447316472 0 0 0.7388325212722737 0 -1.451765447316472  -0.7388325212722737 0 1.451765447316472 0 0 0.7388325212722737 0 -1.451765447316472"/>
+  </keyframe>
+</mujoco>

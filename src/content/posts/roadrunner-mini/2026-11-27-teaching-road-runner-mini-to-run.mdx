@@ -7,6 +7,7 @@ summary: "How we structured the five-bar action space, 78-value observation wind
 tags: ["AI", "Robotics", "RL", "RoadRunnerMini"]
 # Copied from the strawhat Obsidian vault (Robotics/Teaching Road Runner Mini to Run - Implementing Balancing, Driving and Crouching Policies with RL on a Wheeled Bipedal Robot.md)
 ---
+import RoadRunnerLab from "../../../explainers/roadrunner/RoadRunnerLab.tsx";
 
 Road Runner Mini is a small wheeled bipedal robot about 1.75 kg with its battery and is built around two five-bar legs with a powered wheel at the end of each foot. Unlike a four-wheeled rover, it cannot simply sit still when its motors turn off. Left to itself, a wheeled biped falls over in a fraction of a second, so every movement, such as standing still, accelerating forward, turning on the spot, or crouching down, has to happen while balancing on a moving base like an inverted pendulum.
 
@@ -15,6 +16,11 @@ On paper, training a reinforcement learning (RL) policy to do this looks simple 
 As we quickly found out while building Road Runner Mini, getting a policy to stay upright in a clean replay is one thing; getting a policy that drives at commanded speed, resists drifting off across the room, crouches smoothly, and passes stress tests across hundreds of randomised robots is another matter altogether. Along the way, we hit policies that crept forward until they fell, policies that drove at half speed to hoard motor torque, policies that hunted back and forth around zero speed, and curriculum runs that levelled up even though the robot was still crashing on half its runs.
 
 This article walks through how we designed and trained the locomotion policy (`drive_039`) for Road Runner Mini: how we structured the action space around the five-bar leg geometry, what we put in the 78-number observation vector, the reward bugs we hit and how we fixed them, our gated curriculum, and how we grade and export the trained neural network to run in plain NumPy at 50 Hz on a Raspberry Pi 5. Bridging the sim-to-real gap with our measured servo models, filters, and hardware tests deserves its own deep dive, so we will cover that in a follow-up post.
+
+> [!hint] Try the real policy before reading
+> Everything below runs live in your browser via MuJoCo WebAssembly using the exact weights exported to our Raspberry Pi 5 (`brain_drive_039`). Hold the drive buttons (or click and use `W A S D`), adjust leg height, or shove the robot.
+
+<RoadRunnerLab client:visible mode="full" />
 
 ## How the Training Loop Fits Together
 
@@ -171,6 +177,15 @@ Three of those bugs are worth calling out in a bit more detail:
 
 **Stand-still hunting around the deadband (`drive_026`).** Adding `-3.0 * abs(self.hold)` stopped the 0.9-metre creep, only for `drive_026` to start rocking ±5 cm forward and back while trying to stay still. The real ST3215-HS wheels have a **0.040 PWM deadband**—anything smaller produces zero push. Trying to drive `|hold|` all the way down to `0.000 m` forced the policy to overshoot back and forth across that deadband. Adding a 2 cm flat zone (`HOLD_FLAT = 0.02`) lets the wheels rest inside ±2 cm without hunting.
 
+<RoadRunnerLab
+  client:visible
+  mode="preset"
+  initialBrain="drive_026"
+  initialPreset="deadband"
+  compact
+  caption="Deadband hunting live: drive_026 tries to eliminate every millimetre of Hold drift across a 0.04 wheel deadband. Switch to drive_039 to see the 2 cm flat zone settle."
+/>
+
 **Why `wobble` is clipped at 1.0.** A quadratic pitch-rate penalty (`-1.0 * wy^2`) is great for stamping out persistent 3.5 Hz rocking (an RMS wobble of `0.2 rad/s` costs `0.04` per step, which adds up over a 10-second run). Unclipped, though, a single hard shove causing a `4 rad/s` recovery swing would cost `16.0` in one step—making an early fall (`-10.0`) look *cheaper* than recovering! Clipping `wy^2` at `1.0` keeps recovery worth fighting for while steadily charging for continuous rocking.
 
 Two training regimes rounded out the environment for `drive_039`: stepped command stairs (`CMD_STAIR = 1`, matching how our gamepad steps speed by `0.05 m/s` and turn by `0.25 rad/s` every 0.2 s) and **frozen-hip games (`FROZEN_SHARE = 0.15`)**, where 15% of episodes freeze the hips at 120 mm so `--freeze-hips` diagnostic runs work cleanly on hardware without surprising the policy.
@@ -219,6 +234,15 @@ Before any checkpoint earns export to the Pi, it runs through `drive_env.py --te
 A key rule we enforced in `drive_env.py` and `buzz_report.py` is **measuring simulation and hardware with the exact same code**. Both the report card and our offline Raspberry Pi log analyser pass their traces through the exact same `rock_band()` FFT bandpass and `count_flips()` functions, computing wheel velocity from position steps rather than mixing true simulator velocity with quantised Pi readings.
 
 Our current default brain, `drive_039`, graduated against these marks: 50/50 survival across standing, gentle driving, and crouching lines, mean 2.5–5 Hz gyro rocking under `0.05 rad/s` on normal driving lines (and under `0.10 rad/s` on stress lines and across every standing and 0.15 m/s game), with zero `9–13 Hz` buzz.
+
+<RoadRunnerLab
+  client:visible
+  mode="preset"
+  initialBrain="drive_039"
+  initialPreset="stress"
+  compact
+  caption="Report-card stress bench: started in [STRESS] (40 ms delay, 12.6 V, 0.02 deadband). Open the drawer below to toggle [HARD PLANT] (10 Nm/rad soft hips) or [FROZEN HIPS]."
+/>
 
 ## Exporting to the Pi 5: Zero PyTorch Required
 

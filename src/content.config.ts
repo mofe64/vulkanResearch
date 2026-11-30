@@ -17,6 +17,7 @@ const projects = defineCollection({
     tagline: z.string(),
     art: z.string(), // drawing shown in the project box, and the poster while a model loads
     model: z.string().optional(), // path to a .glb under public/models/; enables the 3D viewer
+    video: z.string().optional(), // short muted hardware clip under public/media/; enables the Real robot toggle
     versions: z.array(
       z.object({
         v: z.string(),
@@ -97,4 +98,24 @@ const concepts = defineCollection({
   }),
 });
 
-export const collections = { projects, posts, lessons, concepts };
+// Community showcase builds in src/content/builds/ (starting with reference #001 units).
+const builds = defineCollection({
+  loader: glob({ pattern: "*.md", base: "./src/content/builds" }),
+  schema: z.object({
+    title: z.string(),
+    serial: z.string(),
+    robot: reference("projects"),
+    builder: z.string(),
+    location: z.string(),
+    date: z.coerce.date(),
+    cadRev: z.string(),
+    status: z.enum(["Working", "In progress", "Modified"]),
+    photo: z.string(),
+    video: z.string().optional(),
+    summary: z.string(),
+    mods: z.array(z.string()).default([]),
+    url: z.url().optional(),
+  }),
+});
+
+export const collections = { projects, posts, lessons, concepts, builds };

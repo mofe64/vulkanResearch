@@ -6,10 +6,11 @@ focus: ["Robotics", "Embedded AI"]
 status: "Active"
 started: "July 2026"
 stack: "Raspberry Pi 5, ReSpeaker XVF3800 4-mic array, openWakeWord, Qwen ASR, Piper TTS"
-# licence: ""  # TODO: add the licence before publishing
+licence: "MIT"
 tagline: "A home robot in the form of a desk lamp that listens, speaks and moves with character."
 art: "/art/orion-v2-poster.png"  # shown while the 3D model loads, or without WebGL
 model: "/models/orion-v2.glb"
+video: "/media/orion-real.mp4"
 versions:
   - v: "v1"
     dates: "3 Jul 2026 – 29 Sep 2026"

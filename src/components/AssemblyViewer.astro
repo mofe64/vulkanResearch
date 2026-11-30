@@ -1,19 +1,27 @@
 ---
-// A 3D view for step-by-step assembly guides. It loads one robot model and, for each step, shows only the
-// printed parts that are in place by then, with the parts added in that step drawn in orange and sliding in.
-//
-// The page drives it: <assembly-viewer> listens for an "assembly-step" event on document whose detail is
-// { parts: string[], focus: string[], from?: [x, y, z] mm, view?: "front" | "back" | "below" | "left" | "right", frame?: "focus" | "all" }.
-// Parts are named by part number: the model's node names start with a prefix and the number ("OR21-04b-...", "RR1-09l-...").
-// For Orion, "01" is OR21-01-base-shell,
-// "04b" the yaw servo retainer, "22" all six joint caps, "10a"/"10b" the two halves of the lower arm. Bought parts
-// use their model name without the "HW-" prefix: "servoyaw", "hornsshoulder", "camera", "led", "speaker". A "?capture" page uses window.assemblyViewer to
-// render a still image of every step (scripts/assembly-stills.mjs).
-interface Props { model: string; label: string }
-const { model, label } = Astro.props;
+// A 3D view for step-by-step assembly guides with optional X-ray 3D wiring overlays.
+// Listens for "assembly-step" custom events on document.
+interface Props {
+  model: string;
+  label: string;
+  wiring?: "orion" | "roadrunner-mini";
+}
+const { model, label, wiring } = Astro.props;
 ---
 
-<assembly-viewer class="av" data-model={model} role="img" aria-label={label}>
+<assembly-viewer class="av" data-model={model} data-wiring-robot={wiring} role="img" aria-label={label}>
+  {wiring && (
+    <div class="av-wiring-bar" data-wiring-bar hidden>
+      <button type="button" class="av-wbtn" data-wiring-toggle aria-pressed="false">Show wiring</button>
+      <div class="av-wfilters" data-wiring-filters hidden>
+        <button type="button" data-wfilter="all" aria-pressed="true">All</button>
+        <button type="button" data-wfilter="power" aria-pressed="false">Power</button>
+        <button type="button" data-wfilter="servos" aria-pressed="false">Servos</button>
+        <button type="button" data-wfilter="logic" aria-pressed="false">Logic</button>
+        <button type="button" data-wfilter="head" aria-pressed="false">Head</button>
+      </div>
+    </div>
+  )}
   <span class="av-hint" aria-hidden="true">Drag to turn · orange = added in this step</span>
 </assembly-viewer>
 
@@ -22,27 +30,49 @@ const { model, label } = Astro.props;
   .av :global(canvas) { position: absolute; inset: 0; width: 100% !important; height: 100% !important; cursor: grab; touch-action: pan-y; }
   .av :global(canvas:active) { cursor: grabbing; }
   .av-hint { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; z-index: 1; }
+
+  .av-wiring-bar {
+    position: absolute; right: 10px; top: 8px; z-index: 2;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+  }
+  .av-wiring-bar[hidden] { display: none; }
+  .av-wbtn {
+    font: 11px var(--sans); padding: 4px 10px; border: 1px solid var(--rule); border-radius: 3px;
+    background: rgba(255, 255, 255, 0.94); color: var(--ink); cursor: pointer;
+  }
+  .av-wbtn:hover { border-color: var(--ink); }
+  .av-wbtn[aria-pressed="true"] { border-color: var(--link); color: var(--link); background: #f3f7fc; }
+  .av-wfilters {
+    display: flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+    border: 1px solid var(--rule); border-radius: 3px; background: rgba(255, 255, 255, 0.94);
+  }
+  .av-wfilters[hidden] { display: none; }
+  .av-wfilters button {
+    font: 10px var(--sans); padding: 3px 7px; border: 0; border-radius: 2px; background: transparent;
+    color: var(--muted); cursor: pointer;
+  }
+  .av-wfilters button[aria-pressed="true"] { background: var(--paper-warm); color: var(--ink); }
+  :global(body.capture) .av-wiring-bar { display: none !important; }
 </style>
 
 <script>
   import type { Mesh, Object3D, Vector3 as V3 } from "three";
+  import { WIRING_HARNESSES, type WireGroup } from "../lib/wiring";
 
   type StepState = {
     parts: string[];
     focus: string[];
     from?: [number, number, number];
     view?: "front" | "back" | "below" | "left" | "right";
-    frame?: "focus" | "all"; // what the camera fits: the new parts (default) or everything shown
+    frame?: "focus" | "all";
+    wiring?: string;
   };
 
-  // Camera directions (model space, Y up; the robot faces +Z, so its own left is +X).
-  // "left" and "right" look square-on at a side, for parts that mount there (legs, wheels).
   const VIEWS = {
     front: [1.1, 0.75, 1.5], back: [-1.1, 0.75, -1.5], below: [0.9, -1.2, 1.3],
     left: [1.7, 0.55, 0.45], right: [-1.7, 0.55, 0.45],
   } as const;
 
-  /** "OR21-04b-yaw-servo-retainer" -> "04b"; "OR21-22-elbow-left-..." -> "22". */
   const partNumber = (name: string) => name.toLowerCase().replace(/^[a-z]+\d*-/, "").split(/[-_ ]/)[0];
 
   class AssemblyViewer extends HTMLElement {
@@ -54,7 +84,6 @@ const { model, label } = Astro.props;
         const s = (e as CustomEvent<StepState>).detail;
         this.apply ? this.apply(s) : (this.pending = s);
       });
-      // Load three.js and the model only once the view is actually on screen (it is hidden on narrow screens).
       const io = new IntersectionObserver((entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
@@ -74,12 +103,12 @@ const { model, label } = Astro.props;
       const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(this.dataset.model!);
       const model = gltf.scene;
 
-      // Same "ink" look as the project viewer, plus an orange version for the parts being added.
       const surface = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      const surfaceGhost = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false });
       const surfaceNew = new THREE.MeshLambertMaterial({ color: 0xf6d2c0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       const line = new THREE.LineBasicMaterial({ color: 0x3b3632 });
+      const lineGhost = new THREE.LineBasicMaterial({ color: 0x3b3632, transparent: true, opacity: 0.16, depthWrite: false });
       const lineNew = new THREE.LineBasicMaterial({ color: 0xb8471b });
-      // Bought parts (servos, horns, camera, LEDs, speaker) are light grey, so they read apart from the prints.
       const surfaceBought = new THREE.MeshLambertMaterial({ color: 0xcfd0d2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       const isBought = (num: string) => !/^\d/.test(num);
 
@@ -90,13 +119,11 @@ const { model, label } = Astro.props;
         const mesh = o as Mesh;
         const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 30), line);
         mesh.add(edges);
-        // gltfpack may name the mesh itself generically ("mesh"); the part name is on the nearest named node.
         let named: Object3D | null = mesh;
         while (named && !/^[a-z]+\d*-/i.test(named.name)) named = named.parent;
         parts.push({ obj: mesh, num: partNumber(named?.name ?? ""), edges, home: mesh.position.clone() });
       });
 
-      // Work in millimetres-ish units: centre the whole lamp and scale it to about 1 unit tall.
       const all = new THREE.Box3().setFromObject(model);
       const centre = all.getCenter(new THREE.Vector3());
       const unit = Math.max(...all.getSize(new THREE.Vector3()).toArray()) || 1;
@@ -112,61 +139,156 @@ const { model, label } = Astro.props;
       sun.position.set(2, 3, 2);
       scene.add(sun);
 
+      // Build 3D wiring harnesses in pivot local coordinates (at home pose)
+      pivot.updateMatrixWorld(true);
+      const partCenterInPivot = new Map<string, V3>();
+      for (const p of parts) {
+        const box = new THREE.Box3().setFromObject(p.obj);
+        if (box.isEmpty()) continue;
+        const c = box.getCenter(new THREE.Vector3());
+        pivot.worldToLocal(c);
+        const cur = partCenterInPivot.get(p.num);
+        partCenterInPivot.set(p.num, cur ? cur.add(c).multiplyScalar(0.5) : c);
+      }
+
+      const robotKey = this.dataset.wiringRobot as "orion" | "roadrunner-mini" | undefined;
+      const wireMeshes: { mesh: Object3D; group: WireGroup; parts: string[] }[] = [];
+      if (robotKey && WIRING_HARNESSES[robotKey] && !capture) {
+        const wireRoot = new THREE.Group();
+        pivot.add(wireRoot);
+        for (const spec of WIRING_HARNESSES[robotKey]) {
+          const pts: V3[] = [];
+          const reqParts: string[] = [];
+          for (const wp of spec.waypoints) {
+            const c = partCenterInPivot.get(wp.part);
+            if (!c) continue;
+            const p = c.clone();
+            if (wp.offsetMm) {
+              // Convert CAD mm offset to pivot units (1 m = 1 unit before 1/unit scale? Wait: model was scaled by 1/unit,
+              // so 1 mm in model = 0.001 m -> 0.001 / 1? No, model is in metres, pivot is unitless! In pivot local coords, model coords are metres.)
+              p.add(new THREE.Vector3(wp.offsetMm[0] * 0.001, wp.offsetMm[1] * 0.001, wp.offsetMm[2] * 0.001));
+            }
+            pts.push(p);
+            reqParts.push(wp.part);
+          }
+          if (pts.length < 2) continue;
+          const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.35);
+          const tube = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, pts.length * 14, 0.0032, 8, false),
+            new THREE.MeshLambertMaterial({ color: spec.color }),
+          );
+          tube.visible = false;
+          wireRoot.add(tube);
+          wireMeshes.push({ mesh: tube, group: spec.group, parts: reqParts });
+        }
+      }
+
       const camera = new THREE.PerspectiveCamera(32, 4 / 3, 0.01, 100);
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: capture });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       this.prepend(renderer.domElement);
 
       const controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableZoom = false; // keep the page scrollable with the wheel
+      controls.enableZoom = false;
       controls.enablePan = false;
       controls.enableDamping = true;
 
       let last: StepState | null = null;
+      let manualWiring: boolean | null = null;
+      let wireFilter: WireGroup | "all" = "all";
+
+      const wiringBar = this.querySelector<HTMLElement>("[data-wiring-bar]");
+      const wiringToggle = this.querySelector<HTMLButtonElement>("[data-wiring-toggle]");
+      const wiringFiltersEl = this.querySelector<HTMLElement>("[data-wiring-filters]");
+      const filterBtns = [...this.querySelectorAll<HTMLButtonElement>("[data-wfilter]")];
+
+      if (wiringBar && wireMeshes.length > 0 && !capture) {
+        wiringBar.hidden = false;
+      }
+
+      const syncWiringVisibility = (stepWiring?: string) => {
+        const autoOn = Boolean(stepWiring && stepWiring.length > 0);
+        const on = manualWiring !== null ? manualWiring : autoOn;
+        wiringToggle?.setAttribute("aria-pressed", String(on));
+        if (wiringFiltersEl) wiringFiltersEl.hidden = !on;
+        filterBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.wfilter === wireFilter)));
+
+        const showSet = new Set(last?.parts ?? []);
+        const focusSet = new Set(last?.focus ?? []);
+        for (const p of parts) {
+          const isNew = focusSet.has(p.num);
+          const ghost = on && !isNew && !isBought(p.num);
+          p.obj.material = isNew ? surfaceNew : ghost ? surfaceGhost : isBought(p.num) ? surfaceBought : surface;
+          (p.edges as unknown as { material: unknown }).material = isNew ? lineNew : ghost ? lineGhost : line;
+        }
+        for (const w of wireMeshes) {
+          if (!on) {
+            w.mesh.visible = false;
+            continue;
+          }
+          const groupOk = wireFilter === "all" || w.group === wireFilter;
+          // If manually toggled on outside a wiring step, show all matching circuits; on a step with specific groups, match those when filter is "all"
+          const stepGroups = stepWiring && stepWiring !== "all" ? stepWiring.split(",") : null;
+          const stepOk = manualWiring !== null || !stepGroups || stepGroups.includes(w.group);
+          const hasAnyPart = manualWiring !== null || w.parts.some((pn) => showSet.has(pn));
+          w.mesh.visible = groupOk && stepOk && hasAnyPart;
+        }
+      };
+
+      wiringToggle?.addEventListener("click", () => {
+        const curOn = wiringToggle.getAttribute("aria-pressed") === "true";
+        manualWiring = !curOn;
+        syncWiringVisibility(last?.wiring);
+        tick();
+      });
+      filterBtns.forEach((b) =>
+        b.addEventListener("click", () => {
+          wireFilter = b.dataset.wfilter as WireGroup | "all";
+          if (manualWiring === false) manualWiring = true;
+          syncWiringVisibility(last?.wiring);
+          tick();
+        }),
+      );
+
       const resize = () => {
         renderer.setSize(this.clientWidth, this.clientHeight, false);
         camera.aspect = this.clientWidth / Math.max(1, this.clientHeight);
         camera.updateProjectionMatrix();
-        if (last) this.apply?.(last, true); // re-frame for the new shape
+        if (last) this.apply?.(last, true);
       };
       new ResizeObserver(resize).observe(this);
       resize();
 
-      // Camera moves and part slides are eased between their start and end over DURATION.
       const DURATION = reducedMotion || capture ? 0 : 900;
       let anim: { t0: number; fromPos: V3; toPos: V3; fromTarget: V3; toTarget: V3 } | null = null;
       const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
       this.apply = (s, instant = false) => {
         last = s;
+        // Reset manual override when scrolling onto a new step so step-specific wiring auto-activates
+        if (!instant) manualWiring = null;
         for (const p of parts) p.obj.position.copy(p.home);
         pivot.updateMatrixWorld(true);
         const show = new Set(s.parts);
         const focus = new Set(s.focus);
-        // Slide-in offset: mm in the model -> metres -> scene units (the lamp is scaled to about 1 unit).
         const from = new THREE.Vector3(...(s.from ?? [0, 60, 0])).multiplyScalar(0.001 / unit);
 
         for (const p of parts) {
           const visible = show.has(p.num) || focus.has(p.num);
           const isNew = focus.has(p.num);
           p.obj.visible = visible;
-          p.obj.material = isNew ? surfaceNew : isBought(p.num) ? surfaceBought : surface;
-          (p.edges as unknown as { material: unknown }).material = isNew ? lineNew : line;
-          // The slide offset is given in model (world) axes; parts under a joint need it in their parent's axes.
           (p.obj.userData as { offset?: V3 }).offset = isNew && DURATION && !instant
             ? p.obj.parent!.worldToLocal(p.obj.parent!.localToWorld(p.home.clone()).add(from)).sub(p.home)
             : undefined;
         }
+        syncWiringVisibility(s.wiring);
 
-        // Frame the new parts, or everything shown when nothing is new.
         const box = new THREE.Box3();
         const fitAll = focus.size === 0 || s.frame === "all";
         for (const p of parts) if (p.obj.visible && (fitAll || focus.has(p.num))) box.expandByObject(p.obj);
         if (box.isEmpty()) box.setFromObject(pivot);
         const target = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
-        // Half the box diagonal over-estimates how much room a box needs; 0.88 of it frames snugly,
-        // while size.y * 0.58 keeps tall narrow robots from clipping top and bottom.
         const radius = Math.max((size.length() / 2) * 0.88, size.y * 0.58, 0.14);
         const dir = new THREE.Vector3(...VIEWS[s.view ?? "front"]).normalize();
         const fit = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 1 ? 1.35 : 1.05);
@@ -200,10 +322,9 @@ const { model, label } = Astro.props;
       };
       new IntersectionObserver(([e]) => renderer.setAnimationLoop(e.isIntersecting ? tick : null)).observe(this);
 
-      // Stills: the capture script calls setStep(state) and screenshots the canvas once it returns.
       (window as unknown as { assemblyViewer: unknown }).assemblyViewer = {
         setStep: (s: StepState) => { this.apply!(s, true); renderer.render(scene, camera); return true; },
-        partNumbers: () => [...new Set(parts.map((p) => p.num))], // which part numbers the model has, for checking a guide
+        partNumbers: () => [...new Set(parts.map((p) => p.num))],
       };
 
       this.apply(this.pending ?? { parts: [...new Set(parts.map((p) => p.num))], focus: [] }, true);

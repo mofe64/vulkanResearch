@@ -1,0 +1,153 @@
+---
+interface Props {
+  robot: "orion" | "roadrunner-mini";
+}
+
+const CHECKS = {
+  orion: [
+    "6 V 5 A power lead goes ONLY to the servo board screw terminal (never the Pi).",
+    "Pi 5 is powered only from its USB-C supply.",
+    "NeoPixel LED ring wires match 5 V, GND, and GPIO12 (no swapped polarity).",
+    "Camera ribbon contacts face the right way in both the Pi and Camera Module 3.",
+    "No wires are pinched at the yaw adapter, shoulder housing, or arm seams.",
+  ],
+  "roadrunner-mini": [
+    "Multimeter check: UBEC 1 reads 5.2 V (±0.1 V) with the Pi still unplugged.",
+    "Multimeter check: UBEC 2 reads 7.4 V (±0.1 V) with Adapter 1 unplugged.",
+    "10 A ATO blade fuse is seated firmly in the inline fuse holder.",
+    "Bus 1 (hips & head, 7.4 V) and Bus 2 (wheels, 3S battery) are completely separate.",
+    "First test power-up is on a 6 V current-limited bench supply before plugging the 3S LiPo.",
+  ],
+}[Astro.props.robot];
+---
+
+<aside class="smoke-gate" data-smoke-gate={`vr-smoke-${Astro.props.robot}`} aria-label="Pre-power smoke-test gate">
+  <div class="sg-head">
+    <div>
+      <span class="sg-eyebrow">Safety gate · Check before powering on</span>
+      <h3>Pre-power smoke-test checklist</h3>
+    </div>
+    <span class="sg-badge" data-sg-status>0 / {CHECKS.length} checked</span>
+  </div>
+  <ul class="sg-list">
+    {CHECKS.map((text, i) => (
+      <li>
+        <label>
+          <input type="checkbox" data-sg-item={i} />
+          <span>{text}</span>
+        </label>
+      </li>
+    ))}
+  </ul>
+</aside>
+
+<style>
+  .smoke-gate {
+    margin: 18px 0;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--heat);
+    background: #fdf6f2;
+  }
+  .smoke-gate.is-ready {
+    border-left-color: #2f7d4f;
+    background: #f6fbf8;
+  }
+  .sg-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .sg-eyebrow {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--heat);
+  }
+  .smoke-gate.is-ready .sg-eyebrow {
+    color: #2f7d4f;
+  }
+  h3 {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: normal;
+    margin: 2px 0 0;
+    color: var(--ink);
+  }
+  .sg-badge {
+    font: 11px var(--mono);
+    padding: 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .smoke-gate.is-ready .sg-badge {
+    border-color: #2f7d4f;
+    color: #2f7d4f;
+  }
+  .sg-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .sg-list label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #333;
+    cursor: pointer;
+  }
+  .sg-list input {
+    margin-top: 3px;
+    accent-color: #2f7d4f;
+    flex: none;
+    width: 15px;
+    height: 15px;
+  }
+  .sg-list input:checked + span {
+    color: var(--muted);
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-smoke-gate]").forEach((gate) => {
+    const key = gate.dataset.smokeGate!;
+    const boxes = [...gate.querySelectorAll<HTMLInputElement>("[data-sg-item]")];
+    const badge = gate.querySelector<HTMLElement>("[data-sg-status]")!;
+
+    let saved: number[] = [];
+    try {
+      saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+    } catch {
+      saved = [];
+    }
+    boxes.forEach((b, i) => {
+      b.checked = saved.includes(i);
+    });
+
+    const sync = () => {
+      const checked = boxes.filter((b) => b.checked).length;
+      const done = checked === boxes.length;
+      gate.classList.toggle("is-ready", done);
+      badge.textContent = done ? `All ${boxes.length} verified · Ready` : `${checked} / ${boxes.length} checked`;
+      const indices = boxes.map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
+      try {
+        localStorage.setItem(key, JSON.stringify(indices));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    boxes.forEach((b) => b.addEventListener("change", sync));
+    sync();
+  });
+</script>

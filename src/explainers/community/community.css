@@ -1,0 +1,154 @@
+/* Community Builder Showcase & Submission helper */
+
+.bld-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  max-width: 960px;
+  margin-top: 8px;
+}
+
+.bld-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  background: #fff;
+}
+
+.bld-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--paper-warm);
+  border-bottom: 1px solid var(--rule-soft);
+  overflow: hidden;
+}
+
+.bld-media img,
+.bld-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bld-serial {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font: 11px var(--mono);
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.bld-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.bld-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.bld-status {
+  color: #2f7d4f;
+}
+
+.bld-card h2 {
+  font: 22px var(--serif);
+  line-height: 1.2;
+  color: var(--ink);
+  margin: 0;
+}
+
+.bld-summary {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #444;
+  margin: 0;
+}
+
+.bld-mods {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.bld-mods li + li {
+  margin-top: 2px;
+}
+
+.bld-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Submission Form */
+.bld-submit {
+  max-width: 860px;
+  margin-top: 28px;
+  padding: 20px 22px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--heat);
+  background: var(--paper-warm);
+  display: grid;
+  gap: 14px;
+}
+
+.bld-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 14px;
+}
+
+.bld-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.bld-field input,
+.bld-field select,
+.bld-field textarea {
+  font: 13px var(--sans);
+  padding: 6px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.bld-field input:focus,
+.bld-field select:focus,
+.bld-field textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.bld-pre {
+  margin: 0;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  font: 11.5px/1.5 var(--mono);
+  color: var(--ink);
+  overflow-x: auto;
+}

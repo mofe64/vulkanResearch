@@ -12,11 +12,12 @@ interface Props {
   from?: [number, number, number]; // mm offset new parts slide in from
   view?: "front" | "back" | "below" | "left" | "right";
   frame?: "focus" | "all"; // fit the view to the new parts (default) or to everything shown
+  wiring?: string; // e.g. "power,servos" or "all" to auto-activate 3D cable overlays for this step
   hardware?: Hardware[];
   image: string; // still render, used on narrow screens and when printing
   alt: string;
 }
-const { n, title, parts, focus = [], from, view, frame, hardware = [], image, alt } = Astro.props;
+const { n, title, parts, focus = [], from, view, frame, wiring, hardware = [], image, alt } = Astro.props;
 const id = `step-${n}`;
 const hasImage = publicFileExists(image);
 ---
@@ -31,9 +32,16 @@ const hasImage = publicFileExists(image);
   data-from={from?.join(",")}
   data-view={view}
   data-frame={frame}
+  data-wiring={wiring}
 >
   <header>
-    <span class="num">Step {n}</span>
+    <div class="step-top">
+      <span class="num">Step {n}</span>
+      <label class="step-check">
+        <input type="checkbox" data-step-check={n} />
+        <span>Done</span>
+      </label>
+    </div>
     <h2 id={`${id}-title`}>{title}</h2>
   </header>
 
@@ -57,13 +65,22 @@ const hasImage = publicFileExists(image);
 </section>
 
 <style>
-  .step { padding: 40px 0 44px; border-top: 1px solid var(--rule); scroll-margin-top: 16px; }
+  .step { padding: 40px 0 44px; border-top: 1px solid var(--rule); scroll-margin-top: 64px; }
+  .step.is-done { opacity: 0.78; }
   header { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
+  .step-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .num { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--heat); }
+  .step-check {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+    border: 1px solid var(--rule); border-radius: 3px; font-size: 12px; color: var(--muted); cursor: pointer;
+    background: #fff; user-select: none;
+  }
+  .step-check:hover { border-color: var(--ink); color: var(--ink); }
+  .step-check input { accent-color: #2f7d4f; width: 14px; height: 14px; margin: 0; }
+  .step-check:has(input:checked) { border-color: #2f7d4f; color: #2f7d4f; background: #f6fbf8; }
   h2 { font-size: 26px; line-height: 1.2; }
 
   .still { position: relative; margin: 0 0 18px; border: 1px solid var(--rule); }
-  /* Shown by the guide's script on narrow screens with WebGL: opens this step in the full-screen 3D view. */
   .view3d {
     position: absolute; right: 10px; bottom: 10px; padding: 8px 14px; min-height: 40px;
     font: 13px var(--sans); color: var(--link); background: #fff; border: 1px solid var(--link); border-radius: 3px; cursor: pointer;
@@ -92,7 +109,6 @@ const hasImage = publicFileExists(image);
   .body :global(th), .body :global(td) { border-bottom: 1px solid var(--rule); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
   .body :global(th) { font-weight: normal; color: var(--muted); }
 
-  /* With the 3D viewer beside the steps, the still picture would repeat it. */
   :global(.guide.has-viewer) .still { display: none; }
-  @media print { :global(.guide.has-viewer) .still { display: block; } }
+  @media print { :global(.guide.has-viewer) .still { display: block; } .step-check { display: none; } }
 </style>

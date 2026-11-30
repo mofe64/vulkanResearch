@@ -2,6 +2,7 @@
 import { getCollection, getEntry, render } from "astro:content";
 import Base from "../../../../layouts/Base.astro";
 import LessonMap from "../../../../components/learn/LessonMap.astro";
+import LessonCompleteButton from "../../../../explainers/academy/LessonCompleteButton";
 import { getLessons, lessonSlug, lessonUrl, projectUrl, type Lesson } from "../../../../lib/content";
 import "../../../../components/learn/lesson.css";
 
@@ -39,6 +40,8 @@ const next = all[index + 1];
         <ul>{lesson.data.recap.map((line) => <li>{line}</li>)}</ul>
       </aside>
     )}
+
+    <LessonCompleteButton client:load lessonKey={`${project.id}/${lessonSlug(lesson)}`} />
 
     <footer class="lfoot">
       {next ? (

@@ -1,0 +1,84 @@
+---
+title: "Closing the sim-to-real gap"
+project: roadrunner-mini
+order: 4
+summary: "Why policies that look rock-solid in clean simulation oscillate violently on carpet—and how measuring servo lag, Butterworth filters, hip flex, and deadbands bridges the divide."
+covers: ["Actuator delay & IMU tau", "11 Hz leg flex buzz", "Fault injection sandbox", "Real floor log diagnosis"]
+recap:
+  - "The sim-to-real gap comes from real delays (10–30 ms command lag), gear backlash, frame flex, deadbands, and battery sag—never from physics being completely wrong."
+  - "Putting Butterworth filtering on raw gyro signals prevents 9–13 Hz structural flex from feeding back into hip servos."
+  - "Domain randomization across plant report-card corners guarantees one fixed neural net survives both 12.6 V full charge and 10 Nm/rad soft hips."
+---
+import Section from "../../../components/learn/Section.astro";
+import Term from "../../../components/learn/Term.astro";
+import Fact from "../../../components/learn/Fact.astro";
+import UnderTheHood from "../../../components/learn/UnderTheHood.astro";
+import Predict from "../../../components/learn/Predict.astro";
+import RoadRunnerLab from "../../../explainers/roadrunner/RoadRunnerLab.tsx";
+
+<p class="intro">
+If your robot balances effortlessly on a laptop screen yet shakes like a pneumatic drill the moment you set it down on
+real wheels, you have met the <Term id="sim-to-real-gap">sim-to-real gap</Term>. Crossing that gap didn't require a
+more complicated neural network—it required measuring every sloppy physical quirk on the workbench and forcing training
+to survive all of them.
+</p>
+
+<Section>
+
+## What lives inside the gap
+
+Four measured imperfections accounted for almost every real floor failure on Road Runner Mini:
+
+1. **<Term id="actuator-lag">Actuator lag</Term> (`10–30 ms`):** USB-serial packets plus the servo's internal command smoothing mean torque arrives at least half a control frame late. Push lag to `40 ms` and the robot over-corrects late, bursting into `2.5–5 Hz` rocking.
+2. **Flexible five-bar hips (`10–40 Nm/rad` + `±0.5°` <Term id="backlash">backlash</Term>):** gear teeth slop and thin 3D-printed arms form a spring-mass oscillator that rings right around `9–13 Hz` ("buzz").
+3. **Wheel <Term id="deadband">deadband</Term> (`0.04` PWM) & battery sag (`9.4–12.6 V`):** full 3S voltage punches 24% harder than nominal `11.1 V` while commands inside ±4% stick motionless.
+4. **CoM mismatch (`±10 mm`) & <Term id="imu">IMU</Term> vibration:** unweighed harness wires shift the torso balance point forward or back while structural ring-down rides straight onto gyro Y.
+
+<Predict question="What happens when structural leg vibration at 11 Hz passes unfiltered into the RL policy at 50 Hz?" options={["The network ignores it automatically", "The policy echoes 11 Hz hip commands back into the frame, sustaining resonance"]} answer={1}>
+It sustains self-excited 9–13 Hz buzz. Filtering gyro readings through a two-pole Butterworth low-pass cutoff (before feeding observations) cuts the loop gain at structural resonance without hurting 2–5 Hz balance phase.
+</Predict>
+
+</Section>
+
+<Section>
+
+## Break it yourself: Fault Injection Sandbox
+
+Start with `drive_039` standing calmly at nominal settings (`10 ms` delay, `20 Nm/rad` hip flex, `0 mm` CoM shift). Now
+push **Cmd delay**, **Hip flex k**, **CoM shift**, or **Gyro noise**—or hit `[STRESS]` / `[HARD PLANT]`—and watch
+the exact `2.5–5 Hz rock` and `9–13 Hz buzz` meters light up.
+
+<div slot="stage">
+  <RoadRunnerLab
+    client:visible
+    mode="full"
+    showFaults
+    challenge="lag-diagnose"
+    caption="Full sim-to-real fault injector: push Cmd delay ≥ 24 ms or drop Hip flex ≤ 12 Nm to watch hardware instability appear live."
+  />
+</div>
+
+</Section>
+
+<Section>
+
+## Calibrating simulation to match the floor log
+
+To keep every policy change honest, we grade both real floor runs and simulated report cards with the exact same
+FFT detector (`rl/buzz_report.py`):
+- **Low band (`2.5–5 Hz rock`):** flags whole-body hunting or sluggish actuator lag (`> 0.10 rad/s` warning).
+- **High band (`9–13 Hz buzz`):** flags gearbox backlash chatter and hip stiffness resonance (`> 0.08 rad/s` warning).
+
+Adding a second-order <Term id="butterworth-filter">Butterworth filter</Term> on gyro velocity and training across
+wide domain randomization ranges (`ACT_DELAY_MS`, `wheelDeadband`, `hipSpringK`, `torsoComX`) brought real-robot
+`drive_039` floor logs cleanly under threshold.
+
+<Fact label="Diagnose real logs">Drop a real floor `.csv` from Road Runner Mini—or load the included `roadrunner-rocking.csv` vs. `roadrunner-pass.csv` comparison samples—inside the <a href="/bench/">Hardware Workbench →</a>.</Fact>
+
+<UnderTheHood>
+In `robot/filters.py` and `src/explainers/roadrunner/brain.ts`, `GyroLowPass` implements the exact bilinear-transformed
+2-pole IIR biquad matching `scipy.signal.butter` at `50 Hz`, while `sim/fit_hip_servo.py` extracts real STS3215
+`kp`, `damping`, and `timeconst` directly from step-response bench captures.
+</UnderTheHood>
+
+</Section>

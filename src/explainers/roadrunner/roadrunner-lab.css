@@ -1,0 +1,358 @@
+.rr-lab {
+  position: relative;
+  outline: none;
+}
+.rr-lab:focus-visible {
+  border-color: var(--link);
+}
+.rr-stage {
+  position: relative;
+}
+.rr-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.rr-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  font: 11px var(--mono);
+  color: var(--ink);
+}
+.rr-pill.is-fall {
+  border-color: var(--heat);
+  background: #fdf0e9;
+  color: var(--heat);
+}
+.rr-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f7d4f;
+}
+.rr-dot.is-paused {
+  background: var(--muted);
+}
+.rr-dot.is-fall {
+  background: var(--heat);
+}
+.rr-cam-group {
+  pointer-events: auto;
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.rr-cam-group button {
+  font: 11px var(--sans);
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rr-cam-group button[aria-pressed="true"] {
+  background: var(--paper-warm);
+  color: var(--ink);
+}
+.rr-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.72);
+  font: 12px var(--sans);
+  color: var(--ink);
+}
+
+.rr-brains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rr-brain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 12px var(--sans);
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.rr-brain-btn:hover {
+  border-color: var(--ink);
+}
+.rr-brain-btn[aria-pressed="true"] {
+  border-color: var(--heat);
+  background: #fdf6f2;
+}
+.rr-badge {
+  font: 10px var(--mono);
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--chip);
+  color: var(--muted);
+}
+.rr-badge.is-fixed {
+  background: #eaf4ee;
+  color: #2f7d4f;
+}
+.rr-badge.is-bug {
+  background: #fdf0e9;
+  color: var(--heat);
+}
+
+.rr-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.rr-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(2, 32px);
+  gap: 4px;
+}
+.rr-dpad button {
+  font: 12px var(--sans);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.rr-dpad button:hover {
+  border-color: var(--ink);
+}
+.rr-dpad button.is-active {
+  border-color: var(--heat);
+  background: #fdf0e9;
+  color: var(--heat);
+}
+.rr-dpad .up {
+  grid-column: 2;
+  grid-row: 1;
+}
+.rr-dpad .left {
+  grid-column: 1;
+  grid-row: 2;
+}
+.rr-dpad .down {
+  grid-column: 2;
+  grid-row: 2;
+}
+.rr-dpad .right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.rr-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.rr-drawer {
+  border-top: 1px solid var(--rule-soft);
+  padding-top: 10px;
+}
+.rr-drawer summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--link);
+  user-select: none;
+}
+.rr-drawer-body {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.rr-plots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-soft);
+}
+.rr-plot-card {
+  display: grid;
+  gap: 2px;
+}
+.rr-plot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rr-plot-head b {
+  font: 11px var(--mono);
+  color: var(--ink);
+  font-weight: normal;
+}
+
+.rr-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 12px;
+  padding: 8px 10px;
+  background: var(--paper-warm);
+  border: 1px solid var(--rule-soft);
+  border-radius: 3px;
+}
+.rr-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rr-stat span {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rr-stat b {
+  font: 12px var(--mono);
+  font-weight: normal;
+  color: var(--ink);
+}
+.rr-stat b.is-warn {
+  color: var(--heat);
+}
+
+@media (max-width: 640px) {
+  .rr-controls {
+    grid-template-columns: 1fr;
+  }
+  .rr-plots {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rr-lab .lx-slider {
+  grid-template-columns: 96px minmax(0, 1fr) 68px;
+}
+.rr-lab .lx-slider output,
+.lx .lx-slider output {
+  white-space: nowrap;
+}
+.fb-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule-soft);
+  background: #fff;
+  touch-action: none;
+}
+
+.rw-panel {
+  display: grid;
+  gap: 10px;
+}
+.rw-toggles {
+  display: grid;
+  gap: 6px;
+}
+
+.acad-challenge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--link);
+  background: #faf8f5;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.acad-challenge.is-done {
+  border-left-color: #2f7d4f;
+  background: #f3faf6;
+}
+.acad-ch-tag {
+  font: 10px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--chip);
+  color: var(--ink);
+}
+.acad-challenge.is-done .acad-ch-tag {
+  background: #eaf4ee;
+  color: #2f7d4f;
+}
+
+.rr-inspector {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-soft);
+  background: #faf8f5;
+  border-radius: 3px;
+}
+.rr-insp-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rr-insp-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 10px;
+}
+.rr-insp-bar {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+}
+.rr-insp-bar span {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+}
+.rr-insp-bar b {
+  font: 10px var(--mono);
+  font-weight: normal;
+  color: var(--ink);
+}
+.rr-insp-track {
+  position: relative;
+  height: 5px;
+  background: #e9e5de;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rr-insp-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--heat);
+}
+.rr-insp-fill.is-out {
+  background: var(--link);
+}

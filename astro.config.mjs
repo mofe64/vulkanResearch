@@ -13,6 +13,7 @@ export default defineConfig({
     // These are only reached through dynamic import(), so Vite's dev server would discover them late and
     // re-bundle mid-session ("504 Outdated Optimize Dep"). Pre-bundling them at startup avoids that.
     optimizeDeps: {
+      exclude: ["mujoco-js"],
       include: [
         "three",
         "three/addons/loaders/GLTFLoader.js",

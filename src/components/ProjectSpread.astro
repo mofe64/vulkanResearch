@@ -14,7 +14,7 @@ const hasLessons = (await getLessons(project.id)).some((l) => l.data.status === 
 ---
 
 <article class="spread">
-  <RobotViewer art={p.art} alt={`${p.name}: ${p.short}`} model={p.model} />
+  <RobotViewer art={p.art} alt={`${p.name}: ${p.short}`} model={p.model} video={p.video} />
   <div class="body">
     <span class="eyebrow">{String(num).padStart(2, "0")} · {p.focus.join(", ")}</span>
     <div class="name">

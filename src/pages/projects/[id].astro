@@ -1,11 +1,12 @@
 ---
-import { render } from "astro:content";
+import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import RobotViewer from "../../components/RobotViewer.astro";
+import ProvenanceStrip from "../../components/ProvenanceStrip.astro";
 import PostList from "../../components/PostList.astro";
 import Timeline from "../../components/Timeline.astro";
 import LessonList from "../../components/learn/LessonList.astro";
-import { getLessons, getPosts, getProjects, type Project } from "../../lib/content";
+import { fmtDate, getLessons, getPosts, getProjects, type Project } from "../../lib/content";
 import { publicFileSize } from "../../lib/file-size.mjs";
 
 export async function getStaticPaths() {
@@ -17,6 +18,9 @@ const p = project.data;
 const { Content } = await render(project);
 const posts = await getPosts((e) => e.data.project.id === project.id);
 const lessons = await getLessons(project.id);
+const builds = (await getCollection("builds", (b) => b.data.robot.id === project.id)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
 // Newest version first.
 const versions = [...p.versions].reverse();
 
@@ -63,8 +67,9 @@ const TABS = [
         <span>Stack <b>{p.stack}</b></span>
         {p.licence && <span>Licence <b>{p.licence}</b></span>}
       </div>
+      <ProvenanceStrip robot={project.id} />
     </div>
-    <RobotViewer art={p.art} alt={`${p.name}: ${p.short}`} model={p.model} />
+    <RobotViewer art={p.art} alt={`${p.name}: ${p.short}`} model={p.model} video={p.video} />
   </div>
 
   <div class="tabs" data-tabs>
@@ -99,6 +104,23 @@ const TABS = [
           <p class="vtext">{v.text}</p>
         </div>
       ))}
+
+      <div class="builds-preview">
+        <div class="builds-preview-head">
+          <h3 class="rhead">Verified builds</h3>
+          <a href="/builds/#submit" class="btn-outline">Submit your build →</a>
+        </div>
+        {builds.map((b) => (
+          <a href="/builds/" class="build-row">
+            <span class="b-serial">{b.data.serial}</span>
+            <span class="b-main">
+              <b>{b.data.title}</b>
+              <span class="muted">{b.data.builder} · {b.data.location} · CAD {b.data.cadRev}</span>
+            </span>
+            <span class="b-date">{fmtDate(b.data.date)}</span>
+          </a>
+        ))}
+      </div>
     </section>
 
     <section class="panel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" tabindex="0">
@@ -111,32 +133,43 @@ const TABS = [
       <h2 class="visually-hidden">Resources</h2>
       {p.resources.guide && (
         <>
-          <h3 class="rhead">Assembly guide</h3>
+          <h3 class="rhead">Assembly guide &amp; hardware bench</h3>
           <ul class="files">
             <li>
               <div class="finfo">
                 <span class="flabel">Build {p.name}, step by step</span>
-                <span class="fnote">Every step with its screws, a 3D view of where the parts go, and why it's done that way.</span>
+                <span class="fnote">Every step with its screws, 3D parts &amp; wiring overlays, and saved progress.</span>
               </div>
               <a href={p.resources.guide} class="btn-outline">Open the guide</a>
+            </li>
+            <li>
+              <div class="finfo">
+                <span class="flabel">Browser Hardware Bench</span>
+                <span class="fnote">Assign servo IDs over WebSerial USB and inspect Pi run logs locally.</span>
+              </div>
+              <a href="/bench/" class="btn-outline">Open bench →</a>
             </li>
           </ul>
         </>
       )}
 
       {bomGroups.length > 0 && (
-        <>
-          <h3 class="rhead">Bill of materials</h3>
+        <div class="bom-wrap" data-bom-storage={`vr-bom-${project.id}`}>
+          <div class="bom-head">
+            <h3 class="rhead">Bill of materials</h3>
+            <span class="bom-count" data-bom-count></span>
+          </div>
           <p class="rintro">
-            Everything to buy for one build. Common parts such as cables, screws and inserts have no link: any shop that
-            sells them will do. Printed parts are under CAD files below.
+            Everything to buy for one build (check items off as you source them; saved locally in your browser). Common
+            parts such as cables, screws and inserts have no link: any shop that sells them will do.
           </p>
-          {bomGroups.map((g) => (
+          {bomGroups.map((g, gi) => (
             <>
               <h4 class="bgroup">{g.name}</h4>
               <ul class="files bom">
-                {g.rows.map((b) => (
-                  <li>
+                {g.rows.map((b, ri) => (
+                  <li data-bom-row>
+                    <input type="checkbox" class="bom-check" data-bom-item={`${gi}:${ri}`} aria-label={`Mark ${b.item} sourced`} />
                     <span class="bqty" aria-label={`Quantity ${b.qty ?? 1}`}>{b.qty ?? 1}×</span>
                     <div class="finfo">
                       <span class="flabel">{b.item}</span>
@@ -148,7 +181,7 @@ const TABS = [
               </ul>
             </>
           ))}
-        </>
+        </div>
       )}
 
       <h3 class="rhead">CAD files</h3>
@@ -238,11 +271,31 @@ const TABS = [
   .vhead .muted { font-size: 12px; }
   .vtext { color: var(--quote); margin: 4px 0 0; max-width: 72ch; }
 
+  .builds-preview { max-width: 860px; margin-top: 28px; }
+  .builds-preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .builds-preview-head .rhead { margin: 0; }
+  .build-row {
+    display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
+    padding: 12px 0; border-top: 1px solid var(--rule); color: var(--ink);
+  }
+  .build-row:last-child { border-bottom: 1px solid var(--rule); }
+  .build-row:hover { text-decoration: none; }
+  .build-row:hover b { color: var(--link); }
+  .b-serial { font: 12px var(--mono); color: var(--heat); }
+  .b-main { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  .b-main b { font: 16px var(--serif); font-weight: normal; }
+  .b-date { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+
   .rhead { font-size: 20px; margin: 8px 0 12px; }
   .rhead ~ .rhead { margin-top: 40px; }
   .rintro { font-size: 13px; color: var(--quote); margin: -4px 0 12px; }
   .learn-intro { font-size: 15px; margin: 0 0 16px; max-width: 64ch; }
-  .bom li { justify-content: flex-start; padding: 12px 0; }
+  .bom-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; max-width: 860px; margin-top: 36px; }
+  .bom-head .rhead { margin: 0; }
+  .bom-count { font: 12px var(--mono); color: var(--muted); }
+  .bom li { justify-content: flex-start; padding: 12px 0; gap: 10px 14px; }
+  .bom-check { flex: none; width: 15px; height: 15px; accent-color: #2f7d4f; cursor: pointer; margin: 0; }
+  .bom li.is-checked .flabel { text-decoration: line-through; color: var(--muted); }
   .bgroup { font: 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 22px 0 6px; }
   .bqty { flex: none; width: 36px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .bom .finfo { flex: 1; }
@@ -314,5 +367,42 @@ const TABS = [
     root.classList.add("is-ready");
     // Arriving on /projects/x/#log: bring the tabs into view, since no element has that id to jump to.
     if (fromHash() !== tabs[0]) root.scrollIntoView({ block: "start" });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-bom-storage]").forEach((wrap) => {
+    const key = wrap.dataset.bomStorage!;
+    const boxes = [...wrap.querySelectorAll<HTMLInputElement>("[data-bom-item]")];
+    const countEl = wrap.querySelector<HTMLElement>("[data-bom-count]")!;
+    let checkedIds = new Set<string>();
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
+      if (Array.isArray(raw)) checkedIds = new Set(raw.map(String));
+    } catch {
+      checkedIds = new Set();
+    }
+    const sync = () => {
+      let n = 0;
+      boxes.forEach((b) => {
+        const on = checkedIds.has(b.dataset.bomItem!);
+        b.checked = on;
+        if (on) n++;
+        b.closest("[data-bom-row]")?.classList.toggle("is-checked", on);
+      });
+      countEl.textContent = `${n} / ${boxes.length} sourced`;
+      try {
+        localStorage.setItem(key, JSON.stringify([...checkedIds]));
+      } catch {
+        // ignore
+      }
+    };
+    boxes.forEach((b) =>
+      b.addEventListener("change", () => {
+        const id = b.dataset.bomItem!;
+        if (b.checked) checkedIds.add(id);
+        else checkedIds.delete(id);
+        sync();
+      }),
+    );
+    sync();
   });
 </script>

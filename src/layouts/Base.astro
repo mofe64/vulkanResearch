@@ -46,6 +46,8 @@ const imageUrl = new URL(image, Astro.site ?? SITE.url).href;
         <a href="/" class="wordmark"><img src="/logo-mark.svg" alt="" width="57" height="34" />{SITE.name}</a>
         <nav aria-label="Main">
           <a href="/#workbench">Projects</a>
+          <a href="/learn/">Learn</a>
+          <a href="/bench/">Bench</a>
           <a href="/log/">Log</a>
           <a href={SITE.github} class="gh">GitHub ↗</a>
         </nav>
@@ -55,7 +57,7 @@ const imageUrl = new URL(image, Astro.site ?? SITE.url).href;
       </main>
       <footer class="site-footer">
         <span>© {new Date().getFullYear()} {SITE.name}</span>
-        <span><a href="/projects/">All projects</a> · <a href="/log/">Log</a></span>
+        <span><a href="/projects/">All projects</a> · <a href="/learn/">Learn</a> · <a href="/bench/">Bench</a> · <a href="/builds/">Builds</a> · <a href="/log/">Log</a></span>
       </footer>
     </div>
   </body>

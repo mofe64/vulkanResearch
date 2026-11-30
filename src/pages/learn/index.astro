@@ -1,0 +1,124 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import LessonList from "../../components/learn/LessonList.astro";
+import AcademyTracker, { type LessonMeta } from "../../explainers/academy/AcademyTracker";
+import { getLessons, getProjects, lessonSlug, lessonUrl, projectUrl } from "../../lib/content";
+
+const [projects, allReadyLessons, concepts] = await Promise.all([
+  getProjects(),
+  getCollection("lessons", (l) => l.data.status === "ready"),
+  getCollection("concepts"),
+]);
+const projectNames = new Map(projects.map((p) => [p.id, p.data.name]));
+
+const sections = await Promise.all(
+  projects.map(async (project) => ({
+    project,
+    lessons: await getLessons(project.id),
+  })),
+);
+const withLessons = sections.filter((s) => s.lessons.length > 0);
+
+const lessonMetas: LessonMeta[] = allReadyLessons
+  .sort((a, b) => a.data.order - b.data.order)
+  .map((l) => ({
+    key: `${l.data.project.id}/${lessonSlug(l)}`,
+    title: l.data.title,
+    projectName: projectNames.get(l.data.project.id) ?? l.data.project.id,
+    url: lessonUrl(l),
+  }));
+---
+
+<Base
+  title="Learn"
+  description="Interactive robotics lessons and live browser simulations built directly from Orion and Road Runner Mini."
+>
+  <section class="learn-hub">
+    <span class="eyebrow">Open robotics academy</span>
+    <h1>Learn robotics from real hardware.</h1>
+    <p class="lede">
+      Every lesson here runs the real software from our robots in your browser—Orion’s Rust trajectory compiler and Road
+      Runner Mini’s MuJoCo reinforcement-learning policy. Pick a guided path or jump straight into a live lab.
+    </p>
+
+    <AcademyTracker client:load lessons={lessonMetas} conceptCount={concepts.length} />
+
+    <div class="live-strip">
+      <a class="live-card" href="/projects/roadrunner-mini/learn/meet-road-runner-mini/#try-the-live-robot">
+        <span class="tag">Live MuJoCo-WASM · 50 Hz</span>
+        <strong>Drive &amp; shove Road Runner Mini</strong>
+        <span>Balance a wheeled biped in your browser, inject hardware lag, and compare broken vs. fixed RL policies.</span>
+        <span class="go">Launch RL sandbox →</span>
+      </a>
+      <a class="live-card" href="/projects/orion/learn/how-orion-moves/#make-your-own-motion">
+        <span class="tag">Live Rust WASM · 5 joints</span>
+        <strong>Choreograph Orion in Motion Lab</strong>
+        <span>Compose keyframes, switch expressive styles, and run Orion’s exact trajectory compiler on the 3D lamp.</span>
+        <span class="go">Open motion lab →</span>
+      </a>
+    </div>
+
+    {withLessons.map(({ project, lessons }) => {
+      const readyCount = lessons.filter((l) => l.data.status === "ready").length;
+      return (
+        <div class="proj-section">
+          <div class="proj-head">
+            <div>
+              <span class="eyebrow">{project.data.focus.join(", ")}</span>
+              <h2><a href={projectUrl(project.id)}>{project.data.name}</a></h2>
+              <p class="muted">{project.data.tagline}</p>
+            </div>
+            <span class="status">{readyCount} of {lessons.length} ready</span>
+          </div>
+          <LessonList project={project.id} />
+        </div>
+      );
+    })}
+  </section>
+</Base>
+
+<style>
+  .learn-hub {
+    padding: 32px var(--gutter) 64px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 48px; line-height: 1.08; max-width: 18ch; }
+  .lede {
+    font-family: var(--serif); font-style: italic; font-size: 19px; line-height: 1.48;
+    color: var(--quote); max-width: 64ch;
+  }
+
+  .live-strip {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+    margin: 10px 0 18px; max-width: 860px;
+  }
+  .live-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 16px 18px;
+    border: 1px solid var(--rule); border-left: 3px solid var(--heat); background: var(--paper-warm);
+    color: var(--ink);
+  }
+  .live-card:hover { text-decoration: none; border-color: var(--ink); border-left-color: var(--heat); }
+  .live-card:hover .go { text-decoration: underline; }
+  .tag { font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--heat); }
+  .live-card strong { font: 20px var(--serif); font-weight: normal; color: var(--ink); }
+  .live-card span:not(.tag):not(.go) { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+  .go { font-size: 13px; color: var(--link); margin-top: 4px; }
+
+  .proj-section { margin-top: 28px; max-width: 860px; }
+  .proj-head {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px;
+    flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .proj-head h2 { font-size: 30px; line-height: 1.15; margin: 4px 0; }
+  .proj-head h2 a { color: var(--ink); }
+  .status { font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+
+  @media (max-width: 720px) {
+    h1 { font-size: 34px; }
+    .live-strip { grid-template-columns: 1fr; }
+  }
+</style>

@@ -1,0 +1,114 @@
+---
+title: "Meet Road Runner Mini"
+project: roadrunner-mini
+order: 1
+summary: "Why a two-wheeled biped cannot stand still on its own, how its five-bar legs and 50 Hz neural policy keep it upright, and a live browser simulator running its real brain."
+covers: ["Balancing on two wheels", "Five-bar legs", "What the brain sees", "Try the live robot"]
+recap:
+  - "Road Runner Mini is an inverted pendulum: it balances 50 times a second by driving its wheels under its body."
+  - "Its neural-network brain (27,140 numbers) runs directly in your browser inside MuJoCo WebAssembly—the exact same weights that run on the Raspberry Pi 5."
+  - "Real hardware details like a 0.04 wheel deadband, command delay, and hip flex shape everything about how the policy behaves."
+---
+import Section from "../../../components/learn/Section.astro";
+import Term from "../../../components/learn/Term.astro";
+import Fact from "../../../components/learn/Fact.astro";
+import UnderTheHood from "../../../components/learn/UnderTheHood.astro";
+import Predict from "../../../components/learn/Predict.astro";
+import RoadRunnerLab from "../../../explainers/roadrunner/RoadRunnerLab.tsx";
+
+<p class="intro">
+Road Runner Mini has two legs, two powered wheels, and no kickstand. Switch off its motors and it falls over in
+less than half a second. Yet it stands, turns, crouches, and shrugs off shoves at 50 decisions a second. This lesson
+lets you drive its real brain inside a live physics engine—and break it on purpose to see why robotics is hard.
+</p>
+
+<Section>
+
+## Why it can't just sit still
+
+A four-wheeled rover stays upright for free. Road Runner Mini balances on a single axle line like an
+<Term id="inverted-pendulum">inverted pendulum</Term>. To stay upright when it leans forward, its wheels have to roll
+forward underneath its weight—just like stepping forward when you trip.
+
+Because it never stops leaning slightly, standing still is actually an active balancing act happening 50 times every
+second.
+
+<Predict question="If you shove Road Runner Mini forward from behind, which way do its wheels spin first to catch itself?" options={["Backward", "Forward"]} answer={1}>
+Forward. Just like sliding your hand forward under a broomstick that tips away from you, the wheels accelerate forward to bring the base back under the centre of mass.
+</Predict>
+
+<Fact label="On Road Runner Mini">With its 3S LiPo battery, Road Runner Mini weighs about 1.75 kg and runs its entire brain in 23 lines of pure NumPy on a Raspberry Pi 5.</Fact>
+
+</Section>
+
+<Section>
+
+## Try the live robot
+
+Everything in the window below is running live in your browser: MuJoCo physics compiled to WebAssembly at a 2 ms
+timestep, steered at 50 Hz by the real exported neural-network weights (`brain_drive_039`) from the robot.
+
+Hold the arrow buttons (or click the box and use `W A S D`) to drive and turn, drag the leg height slider to crouch,
+and press **Shove!** to see it recover.
+
+<div slot="stage"><RoadRunnerLab client:visible mode="full" /></div>
+
+</Section>
+
+<Section>
+
+## Five-bar legs that stay symmetrical
+
+Each leg is a planar <Term id="five-bar">five-bar linkage</Term>: two hip <Term id="servo">servos</Term> sit side by
+side in the body, 50 mm apart, each swinging a 60 mm upper link connected to two 100 mm lower links that meet at the
+wheel axle.
+
+Instead of asking <Term id="reinforcement-learning">reinforcement learning</Term> to rediscover leg geometry from
+scratch, we compute the exact symmetrical hip angles for any target height (`80 mm` crouch to `135 mm` tall) with
+trigonometry, and let the policy add small `±0.35 rad` balance offsets on top.
+
+<UnderTheHood>
+In `sim/build_model_v03.py`, `leg_angles(h)` solves the law of cosines for the nominal pose table (`76` points from
+`65 mm` to `140 mm`). Mirroring the left and right hip commands in `robot/controller.py` keeps both legs equal length
+without needing extra reward penalties.
+</UnderTheHood>
+
+</Section>
+
+<Section>
+
+## Why real motors need a dead-zone
+
+On a simulator with ideal motors, commanding `0.01` wheel power produces `1%` push. On the real Waveshare ST3215-HS
+wheel servos, anything below **`0.040` PWM** produces zero motion because of gearbox friction—a
+<Term id="deadband">deadband</Term>.
+
+Early brain `drive_026` was punished for creeping even 1 millimetre from its stop spot. Trying to drive error all the
+way to zero forced it to overshoot back and forth across that 0.04 deadband, rocking ±5 cm forever. Adding a 2 cm
+flat zone fixed it in `drive_039`. Compare `drive_026` and `drive_039` live below.
+
+<div slot="stage">
+  <RoadRunnerLab
+    client:visible
+    mode="preset"
+    initialBrain="drive_026"
+    initialPreset="deadband"
+    compact
+    caption="Started on drive_026 (Bug): watch the Hold drift oscillate around 0 cm. Switch to drive_039 (Fixed) above to see the 2 cm dead-zone settle."
+  />
+</div>
+
+</Section>
+
+<Section>
+
+## What the brain actually sees
+
+A strict rule of the training environment is that the policy never sees magic simulator truth like global X/Y position.
+At every 50 Hz tick it packs **26 real-sensor numbers**—from the <Term id="imu">IMU</Term>, hip encoders, wheel position
+steps, joystick commands, and integrators—and stacks the last **3 frames** (`78` inputs total) into a tiny
+`78 → 128 → 128 → 4` network.
+
+<Fact label="Go deeper">Read the full engineering story behind these checkpoints in <a href="/log/roadrunner-mini/2026-11-27-teaching-road-runner-mini-to-run/">Teaching Road Runner Mini to Run →</a></Fact>
+
+</Section>
