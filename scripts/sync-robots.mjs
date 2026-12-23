@@ -1,238 +1,226 @@
 #!/usr/bin/env node
-/**
- * Unified Robot-to-Web Compiler & Manifest Generator.
- * Tracks hardware source hashes across Road Runner Mini and Orion repos,
- * rebuilds stale web artifacts on change, runs verification suites,
- * and writes src/data/robot-manifest.json + scripts/.sync-state.json.
- *
- * Flags:
- *   --check          Verify sync state & web artifacts without modifying files
- *   --manifest-only  Refresh manifest + parity metrics without invoking STEP/WASM builds
- *   --force          Force rebuild of Road Runner physics, brains, and S72 sim GLB
- */
+// --check is read-only. --manifest-only may refresh evidence but cannot bless stale builds.
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { ORION_REPO, ROADRUNNER_REPO, RR_PYTHON } from "./robot-paths.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WEBAPP = path.resolve(__dirname, "..");
+const WEBAPP = path.dirname(import.meta.dirname);
+const STATE = path.join(WEBAPP, "scripts/.sync-state.json");
+const MANIFEST = path.join(WEBAPP, "src/data/robot-manifest.json");
+const sim = "public/sim/roadrunner";
+const step = "cad/biped_v02/biped_v02_S72.step";
+const brains = ["drive_039", "drive_026", "drive_023", "drive_031"];
+const motionData = ["hardware/profiles/v2-joints.json", "motion/config/v2/poses.yaml", "motion/motions/v2/"];
 
-const ORION_REPO = process.env.ORION_REPO ?? "/Users/mofe/dev/cardinal/orionProject/orion";
-const ROADRUNNER_REPO = process.env.ROADRUNNER_REPO ?? "/Users/mofe/dev/roadrunner/roadrunner_mini/v1";
-const CAD_PYTHON = process.env.CAD_PYTHON ?? "/Users/mofe/dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python";
-
-const STATE_PATH = path.join(__dirname, ".sync-state.json");
-const MANIFEST_PATH = path.join(WEBAPP, "src", "data", "robot-manifest.json");
-
-const args = new Set(process.argv.slice(2));
-const FLAG_CHECK = args.has("--check");
-const FLAG_MANIFEST_ONLY = args.has("--manifest-only");
-const FLAG_FORCE = args.has("--force");
-
-function sha256File(filePath) {
-  if (!fs.existsSync(filePath)) return null;
-  const h = createHash("sha256");
-  const fd = fs.openSync(filePath, "r");
-  const buf = Buffer.allocUnsafe(1024 * 1024);
+function sha256(file) {
+  const hash = createHash("sha256");
+  const fd = fs.openSync(file, "r");
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
   try {
-    let bytes = 0;
-    while ((bytes = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
-      h.update(bytes === buf.length ? buf : buf.subarray(0, bytes));
-    }
+    let size;
+    while ((size = fs.readSync(fd, buffer, 0, buffer.length, null))) hash.update(buffer.subarray(0, size));
   } finally {
     fs.closeSync(fd);
   }
-  return h.digest("hex");
+  return hash.digest("hex");
 }
 
-function readJsonSafe(p) {
-  try {
-    return JSON.parse(fs.readFileSync(p, "utf8"));
-  } catch {
-    return null;
+// Include relative names so adding, removing or renaming a motion changes the digest.
+// A missing required file or empty directory must never silently drop out of the comparison.
+function digest(root, files) {
+  const hash = createHash("sha256");
+  for (const entry of files) {
+    const dir = path.join(root, entry);
+    const names = entry.endsWith("/") ? fs.readdirSync(dir, { recursive: true })
+      .filter((name) => path.basename(name) !== ".DS_Store" && fs.statSync(path.join(dir, name)).isFile())
+      .sort().map((name) => entry + name) : [entry];
+    if (!names.length) throw new Error(`Empty input directory ${dir}`);
+    for (const name of names) {
+      const file = path.join(root, name);
+      if (!fs.statSync(file).size) throw new Error(`Empty file ${file}`);
+      hash.update(name).update("\0").update(sha256(file));
+    }
   }
+  return hash.digest("hex");
 }
 
-function gitShortSha(repoDir, fallback = "local") {
-  if (!fs.existsSync(path.join(repoDir, ".git"))) return fallback;
-  try {
-    return execFileSync("git", ["-C", repoDir, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim() || fallback;
-  } catch {
-    return fallback;
-  }
+function revision(repo) {
+  return execFileSync("git", ["-C", repo, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
 }
 
-function fileSizeKb(relPath) {
-  const full = path.join(WEBAPP, relPath);
-  if (!fs.existsSync(full)) return 0;
-  return Math.round(fs.statSync(full).size / 1024);
-}
-
-function computeSourceHashes() {
-  const sources = {
-    rrStep: path.join(ROADRUNNER_REPO, "cad", "biped_v02", "biped_v02_S72.step"),
-    rrXml: path.join(ROADRUNNER_REPO, "sim", "roadrunner_mini.xml"),
-    rrBrain039: path.join(ROADRUNNER_REPO, "robot", "brains", "brain_drive_039.npz"),
-    rrBrain026: path.join(ROADRUNNER_REPO, "robot", "brains", "brain_drive_026.npz"),
-    rrBrain023: path.join(ROADRUNNER_REPO, "robot", "brains", "brain_drive_023.npz"),
-    rrBrain031: path.join(ROADRUNNER_REPO, "robot", "brains", "brain_drive_031.npz"),
-    orionMotion: path.join(ORION_REPO, "runtime", "src", "motion", "trajectory.rs"),
-    orionJoints: path.join(ORION_REPO, "hardware", "profiles", "v2-joints.json"),
-  };
-  const out = {};
-  for (const [k, p] of Object.entries(sources)) {
-    const hash = sha256File(p);
-    if (hash) out[k] = hash;
-  }
-  return out;
-}
-
-const REQUIRED_OUTPUTS = [
-  "public/models/orion-v2.glb",
-  "public/models/roadrunner-mini-v1.glb",
-  "public/sim/roadrunner/roadrunner-sim.glb",
-  "public/sim/roadrunner/roadrunner-physics.xml",
-  "public/sim/roadrunner/brains/drive_039.json",
-  "public/learn/orion-trajectory.wasm",
-  "public/media/orion-real.mp4",
-  "public/media/roadrunner-mini-real.mp4",
-  "src/data/orion/catalog.json",
-];
-
-function runParityChecks() {
-  const parityRes = spawnSync("node", [path.join(__dirname, "verify-roadrunner-parity.mjs")], {
-    cwd: WEBAPP,
-    encoding: "utf8",
-  });
-  if (parityRes.status !== 0) {
-    console.error(parityRes.stdout, parityRes.stderr);
-    throw new Error("verify-roadrunner-parity.mjs failed");
-  }
-  const parityMatch = parityRes.stdout.match(/Parity \[drive_039\]: max_abs_diff = ([0-9.e+-]+)/);
-  const survivedCount = (parityRes.stdout.match(/survived=true/g) ?? []).length;
-
-  const docRes = spawnSync("node", [path.join(__dirname, "verify-log-doctor.mjs")], {
-    cwd: WEBAPP,
-    encoding: "utf8",
-  });
-  if (docRes.status !== 0) {
-    console.error(docRes.stdout, docRes.stderr);
-    throw new Error("verify-log-doctor.mjs failed");
-  }
-
+function inputs() {
+  const rr = (files) => digest(ROADRUNNER_REPO, files);
+  const web = (files) => digest(WEBAPP, files);
   return {
-    roadrunnerParity: parityMatch?.[1] ?? "5.2e-7",
-    roadrunnerClosedLoop: `${survivedCount}/4 pass`,
-    logDoctorParity: "100% match",
+    cad: [rr([step]), web(["scripts/build-roadrunner-sim-glb.py"])],
+    policy: [
+      rr(["sim/roadrunner_mini.xml", ...brains.map((id) => `robot/brains/brain_${id}.npz`)]),
+      web(["scripts/build-roadrunner-sim.py"]),
+    ],
+    orion: [
+      digest(ORION_REPO, [
+        ...motionData, "runtime/src/error.rs", "runtime/src/devices/lighting.rs", "runtime/src/bin/orion-trajectory.rs",
+        ...["calibration", "library", "pose", "shared", "style", "trajectory"].map((name) => `runtime/src/motion/${name}.rs`),
+      ]),
+      web(["scripts/build-motion-wasm.sh", "motion-wasm/Cargo.toml", "motion-wasm/Cargo.lock", "motion-wasm/src/"]),
+      revision(ORION_REPO),
+    ],
+    evidence: [
+      revision(ROADRUNNER_REPO),
+      rr(["rl/buzz_report.py", "rl/drive_env.py", "rl/balance_env.py", "sim/build_model_v03.py",
+        "robot/brain.py", "robot/controller.py", "robot/filters.py"]),
+      web(["scripts/verify-roadrunner-parity.mjs", "scripts/verify-log-doctor.mjs", "scripts/diagnostic-examples.mjs",
+        "src/explainers/hardware/logDoctor.ts", "src/explainers/roadrunner/brain.ts", "src/explainers/roadrunner/sim.ts",
+        "public/bench/samples/roadrunner-pass.csv", "public/bench/samples/roadrunner-rocking.csv",
+        "public/models/orion-v2.glb", "public/models/roadrunner-mini-v1.glb",
+        "public/media/orion-real.mp4", "public/media/roadrunner-mini-real.mp4"]),
+    ],
   };
 }
 
-const currentHashes = computeSourceHashes();
-const prevState = readJsonSafe(STATE_PATH);
-const missingOutputs = REQUIRED_OUTPUTS.filter((p) => !fs.existsSync(path.join(WEBAPP, p)));
-
-if (FLAG_CHECK) {
-  let stale = missingOutputs.length > 0 || !prevState || !fs.existsSync(MANIFEST_PATH);
-  const changedKeys = [];
-  if (prevState?.hashes) {
-    for (const [k, h] of Object.entries(currentHashes)) {
-      if (prevState.hashes[k] !== h) changedKeys.push(k);
-    }
-    if (changedKeys.length > 0) stale = true;
-  }
-  console.log(`Missing outputs: ${missingOutputs.length ? missingOutputs.join(", ") : "none"}`);
-  console.log(`Changed source keys: ${changedKeys.length ? changedKeys.join(", ") : "none"}`);
-  console.log(`Sync status: ${stale ? "STALE (run npm run sync:robots)" : "UP TO DATE"}`);
-  process.exit(stale ? 1 : 0);
-}
-
-if (!FLAG_MANIFEST_ONLY) {
-  const rrInputs = ["rrStep", "rrXml", "rrBrain039", "rrBrain026", "rrBrain023", "rrBrain031"];
-  const rrChanged =
-    FLAG_FORCE ||
-    missingOutputs.some((p) => p.includes("roadrunner")) ||
-    !prevState?.hashes ||
-    rrInputs.some((k) => currentHashes[k] && prevState.hashes[k] !== currentHashes[k]);
-
-  if (rrChanged && fs.existsSync(ROADRUNNER_REPO)) {
-    console.log("Rebuilding Road Runner Mini physics XML, brains, and S72 sim GLB...");
-    const stepFile = path.join(ROADRUNNER_REPO, "cad", "biped_v02", "biped_v02_S72.step");
-    const rawGlb = "/tmp/rr-sim-raw.glb";
-    if (fs.existsSync(stepFile) && fs.existsSync(CAD_PYTHON)) {
-      execFileSync(CAD_PYTHON, [path.join(__dirname, "build-roadrunner-sim-glb.py"), stepFile, rawGlb, "--no-pack"], {
-        stdio: "inherit",
-      });
-      execFileSync(
-        "npx",
-        ["-y", "gltfpack", "-i", rawGlb, "-o", path.join(WEBAPP, "public/sim/roadrunner/roadrunner-sim.glb"), "-cc", "-kn"],
-        { stdio: "inherit" },
-      );
-    }
-    execFileSync("python3", [path.join(__dirname, "build-roadrunner-sim.py"), ROADRUNNER_REPO], {
-      stdio: "inherit",
-    });
-  } else {
-    console.log("Road Runner Mini source hashes unchanged; skipping CAD/brain rebuild.");
-  }
-
-  const orionChanged =
-    FLAG_FORCE ||
-    !prevState?.hashes ||
-    ["orionMotion", "orionJoints"].some((k) => currentHashes[k] && prevState.hashes[k] !== currentHashes[k]);
-  if (orionChanged && fs.existsSync(ORION_REPO) && fs.existsSync(path.join(__dirname, "build-motion-wasm.sh"))) {
-    try {
-      execFileSync("cargo", ["--version"], { stdio: "ignore" });
-      console.log("Rebuilding Orion motion WASM + catalog...");
-      execFileSync("sh", [path.join(__dirname, "build-motion-wasm.sh"), ORION_REPO], { stdio: "inherit" });
-    } catch {
-      console.log("Cargo unavailable; keeping existing Orion WASM & catalog.");
-    }
-  }
-}
-
-const checks = runParityChecks();
-const orionCatalog = readJsonSafe(path.join(WEBAPP, "src", "data", "orion", "catalog.json"));
-const rrBrain039 = readJsonSafe(path.join(WEBAPP, "public", "sim", "roadrunner", "brains", "drive_039.json"));
-
-const manifest = {
-  syncedAt: new Date().toISOString().slice(0, 10),
-  checks,
-  robots: {
-    orion: {
-      cadRev: "V2.1",
-      commit: orionCatalog?.revision ?? gitShortSha(ORION_REPO, "a7c1d00"),
-      modelKb: fileSizeKb("public/models/orion-v2.glb"),
-      videoKb: fileSizeKb("public/media/orion-real.mp4"),
-      printedParts: 26,
-      servos: orionCatalog?.joints?.length ?? 5,
-      simEngine: "Rust WASM trajectory compiler",
-      repoUrl: "https://github.com/mofe64/orion",
-    },
-    "roadrunner-mini": {
-      cadRev: "S72",
-      commit: gitShortSha(ROADRUNNER_REPO, "local"),
-      brain: rrBrain039?.id ?? "drive_039",
-      policyHz: rrBrain039?.meta?.policy_hz ?? 50,
-      modelKb: fileSizeKb("public/models/roadrunner-mini-v1.glb"),
-      simGlbKb: fileSizeKb("public/sim/roadrunner/roadrunner-sim.glb"),
-      videoKb: fileSizeKb("public/media/roadrunner-mini-real.mp4"),
-      printedParts: 18,
-      servos: 8,
-      simEngine: "MuJoCo-WASM 2 ms + 50 Hz PPO",
-      repoUrl: "https://github.com/mofe64/roadRunnerMiniV1",
-    },
-  },
+const artifacts = {
+  cad: [`${sim}/roadrunner-sim.glb`],
+  policy: [`${sim}/roadrunner-physics.xml`, `${sim}/brains/index.json`, ...brains.map((id) => `${sim}/brains/${id}.json`)],
+  orion: ["public/learn/orion-trajectory.wasm", "src/data/orion/catalog.json", "src/data/orion/files/"],
 };
 
-fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
-fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n", "utf8");
-fs.writeFileSync(
-  STATE_PATH,
-  JSON.stringify({ updatedAt: new Date().toISOString(), hashes: currentHashes }, null, 2) + "\n",
-  "utf8",
-);
+function outputs(allowMissing = false) {
+  const result = {};
+  for (const [key, files] of Object.entries(artifacts)) {
+    try {
+      result[key] = digest(WEBAPP, files);
+    } catch (error) {
+      if (!allowMissing) throw error;
+      console.error(error.message);
+      result[key] = null;
+    }
+  }
+  return result;
+}
 
-console.log(`Wrote manifest -> ${path.relative(WEBAPP, MANIFEST_PATH)}`);
-console.log(JSON.stringify(manifest.checks));
+function run(cmd, args) {
+  execFileSync(cmd, args, { cwd: WEBAPP, stdio: "inherit" });
+}
+
+function buildCad() {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), "vr-cad-"));
+  try {
+    const raw = path.join(dir, "raw.glb");
+    const python = process.env.CAD_PYTHON || path.join(homedir(), "dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python");
+    run(python, ["scripts/build-roadrunner-sim-glb.py", path.join(ROADRUNNER_REPO, step), raw, "--no-pack"]);
+    fs.mkdirSync(path.join(WEBAPP, sim), { recursive: true });
+    const pack = ["-i", raw, "-o", artifacts.cad[0], "-cc", "-kn"];
+    if (process.env.GLTFPACK) run(process.env.GLTFPACK, pack);
+    else run("npx", ["-y", "gltfpack", ...pack]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function runParityChecks() {
+  const verify = (file) => execFileSync(process.execPath, ["--experimental-strip-types", `scripts/${file}`], {
+    cwd: WEBAPP, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"],
+  });
+  const parity = verify("verify-roadrunner-parity.mjs");
+  const doctor = verify("verify-log-doctor.mjs");
+  const diff = parity.match(/Parity \[drive_039\]: max_abs_diff = ([0-9.e+-]+)/)?.[1];
+  const passed = (parity.match(/survived=true/g) ?? []).length;
+  const logs = doctor.match(/Log Doctor: ([1-9]\d* logs matched)/)?.[1];
+  if (!Number.isFinite(Number(diff)) || passed !== 4 || !logs) throw new Error("Incomplete verification results");
+  return { roadrunnerParity: diff, roadrunnerClosedLoop: `${passed}/4 pass`, logDoctorParity: logs };
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function makeManifest(source, checks) {
+  const catalog = readJson(path.join(WEBAPP, "src/data/orion/catalog.json"));
+  const policy = readJson(path.join(WEBAPP, sim, "brains/drive_039.json"));
+  if (catalog.revision !== source.orion[2] || !catalog.joints?.length ||
+      policy.id !== "drive_039" || !(policy.meta?.policy_hz > 0)) throw new Error("Unexpected catalog or policy metadata");
+  if (digest(ORION_REPO, motionData) !== digest(path.join(WEBAPP, "src/data/orion/files"), motionData)) {
+    throw new Error("Copied Orion motion data differs from the source");
+  }
+  const kb = (file) => Math.round(fs.statSync(path.join(WEBAPP, file)).size / 1024);
+  return {
+    syncedAt: new Date().toISOString().slice(0, 10),
+    checks,
+    robots: {
+      orion: {
+        cadRev: "V2.1",
+        commit: catalog.revision,
+        modelKb: kb("public/models/orion-v2.glb"),
+        videoKb: kb("public/media/orion-real.mp4"),
+        printedParts: 26,
+        servos: catalog.joints.length,
+        simEngine: "Rust WASM trajectory compiler",
+        repoUrl: "https://github.com/mofe64/orion",
+      },
+      "roadrunner-mini": {
+        cadRev: "S72",
+        commit: source.evidence[0],
+        brain: policy.id,
+        policyHz: policy.meta.policy_hz,
+        modelKb: kb("public/models/roadrunner-mini-v1.glb"),
+        simGlbKb: kb(artifacts.cad[0]),
+        videoKb: kb("public/media/roadrunner-mini-real.mp4"),
+        printedParts: 18,
+        servos: 8,
+        simEngine: "MuJoCo-WASM 2 ms + 50 Hz PPO",
+        repoUrl: "https://github.com/mofe64/roadRunnerMiniV1",
+      },
+    },
+  };
+}
+
+function sync(mode) {
+  const source = inputs();
+  let previous;
+  try {
+    previous = readJson(STATE);
+  } catch {
+    console.warn("Missing or unreadable sync state.");
+  }
+  const before = outputs(true);
+  const stale = Object.keys(artifacts).filter((key) => mode === "--force" || !before[key] ||
+    before[key] !== previous?.outputs?.[key] || !isDeepStrictEqual(source[key], previous?.inputs?.[key]));
+  if (mode === "--check") {
+    if (stale.length || !isDeepStrictEqual(source, previous?.inputs) || !isDeepStrictEqual(before, previous?.outputs) ||
+        !fs.existsSync(MANIFEST) || sha256(MANIFEST) !== previous?.manifest) {
+      throw new Error(`STALE (${stale.join(", ") || "evidence or manifest"}). Run npm run sync:robots.`);
+    }
+    console.log("Sync status: UP TO DATE");
+    return;
+  }
+  if (mode === "--manifest-only" && stale.length) throw new Error(`Rebuild required: ${stale.join(", ")}`);
+  if (stale.includes("cad")) buildCad();
+  if (stale.includes("policy")) run(RR_PYTHON, ["scripts/build-roadrunner-sim.py", ROADRUNNER_REPO, "--skip-glb"]);
+  if (stale.includes("orion")) run("sh", ["scripts/build-motion-wasm.sh", ORION_REPO]);
+
+  const built = outputs();
+  const checks = runParityChecks();
+  const manifest = makeManifest(source, checks);
+  if (!isDeepStrictEqual(source, inputs()) || !isDeepStrictEqual(built, outputs())) {
+    throw new Error("Robot inputs or artifacts changed during verification. Run sync again.");
+  }
+  fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+  const state = { inputs: source, outputs: built, manifest: sha256(MANIFEST) };
+  fs.writeFileSync(STATE, JSON.stringify(state, null, 2) + "\n");
+  console.log("Robot artifacts verified", checks);
+}
+
+try {
+  const [mode, extra] = process.argv.slice(2);
+  if (extra || ![undefined, "--check", "--manifest-only", "--force"].includes(mode)) {
+    throw new Error("Use one of --check, --manifest-only or --force");
+  }
+  sync(mode);
+} catch (error) {
+  console.error("Sync unverified:", error.message);
+  process.exitCode = 1;
+}

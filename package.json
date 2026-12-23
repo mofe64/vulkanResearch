@@ -10,7 +10,8 @@
     "sync:robots": "node scripts/sync-robots.mjs",
     "sync:check": "node scripts/sync-robots.mjs --check",
     "verify:parity": "node scripts/verify-roadrunner-parity.mjs",
-    "verify:doctor": "node scripts/verify-log-doctor.mjs",
+    "verify:doctor": "node --experimental-strip-types scripts/verify-log-doctor.mjs",
+    "verify:regressions": "node --experimental-strip-types scripts/verify-regressions.mjs",
     "verify:all": "node scripts/verify-all.mjs"
   },
   "dependencies": {

@@ -59,11 +59,11 @@ Build notes, tuning highlights, or photos from your workshop.
   return (
     <div id="submit" className="bld-submit" aria-label="Submit your community build">
       <div>
-        <span className="lx-label">I built one · Share your unit</span>
-        <h2 style={{ fontSize: 26, margin: "4px 0 4px" }}>Add your build to the showcase</h2>
+        <span className="lx-label">Submit a build</span>
+        <h2 style={{ fontSize: 26, margin: "4px 0 4px" }}>Add your build</h2>
         <p className="lx-note" style={{ margin: 0 }}>
-          Fill in your build details to generate an instant GitHub submission or PR-ready Markdown entry (
-          <code>src/content/builds/{filename}</code>).
+          Fill in the details below to generate a Markdown entry (<code>src/content/builds/{filename}</code>) you can
+          paste into a PR or submit as a GitHub issue.
         </p>
       </div>
 
@@ -130,7 +130,7 @@ Build notes, tuning highlights, or photos from your workshop.
           {copied ? "Copied ✓" : "Copy Markdown entry"}
         </button>
         <a className="lx-btn is-primary" href={issueHref} target="_blank" rel="noopener">
-          Open GitHub Build Submission ↗
+          Submit via GitHub issue ↗
         </a>
       </div>
     </div>

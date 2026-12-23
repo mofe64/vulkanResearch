@@ -3,6 +3,7 @@ import { getEntry, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import ReadingMap from "../../components/ReadingMap.astro";
 import { TYPE_LABEL, fmtDate, getPosts, projectUrl, type Post } from "../../lib/content";
+import { AREA_LABELS } from "../../site";
 
 // One static page per post, built at build time. The URL is the file path: /log/orion/2026-04-02-why-we-.../
 export async function getStaticPaths() {
@@ -11,7 +12,7 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props as { post: Post };
-const project = (await getEntry("projects", post.data.project.id))!;
+const project = post.data.project ? await getEntry("projects", post.data.project.id) : undefined;
 const { Content, headings } = await render(post);
 const d = post.data;
 // Long articles get a reading map; a short note with a heading or two doesn't need one.
@@ -22,7 +23,7 @@ const showMap = headings.filter((h) => h.depth === 2 || h.depth === 3).length >=
   <article class="post">
     <header>
       <span class="eyebrow">
-        {TYPE_LABEL[d.type]} · <a href={projectUrl(project.id)}>{project.data.name}</a>
+        {TYPE_LABEL[d.type]} · {project ? <a href={projectUrl(project.id)}>{project.data.name}</a> : AREA_LABELS[d.area ?? "lab"]}
       </span>
       <h1>{d.title}</h1>
       <div class="meta">
@@ -38,7 +39,9 @@ const showMap = headings.filter((h) => h.depth === 2 || h.depth === 3).length >=
       </div>
     </div>
     <footer>
-      <a href={`${projectUrl(project.id)}#log`}>← More from {project.data.name}</a>
+      {project
+        ? <a href={`${projectUrl(project.id)}#log`}>← More from {project.data.name}</a>
+        : <a href="/">← Back to workbench</a>}
       <a href="/log/">The full log →</a>
     </footer>
   </article>

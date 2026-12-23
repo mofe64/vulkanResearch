@@ -20,10 +20,11 @@ cp "$ORION/runtime/src/error.rs" "$SRC/"
 cp "$ORION/runtime/src/bin/orion-trajectory.rs" "$SRC/bin/"
 # The light effect names a pose may refer to, cut from the one constant that lists them.
 sed -n '/^pub const LIGHTING_EFFECT_NAMES/,/^];/p' "$ORION/runtime/src/devices/lighting.rs" > "$SRC/lighting_names.rs"
-printf '%s' "$(git -C "$ORION" rev-parse --short HEAD)" > "$SRC/REVISION"
+revision=$(git -C "$ORION" rev-parse --short HEAD)
+printf '%s' "$revision" > "$SRC/REVISION"
 
 cd "$SITE/motion-wasm"
-cargo build --release --target wasm32-wasip1 --bin orion-trajectory
+cargo build --locked --release --target wasm32-wasip1 --bin orion-trajectory
 mkdir -p "$SITE/public/learn"
 cp target/wasm32-wasip1/release/orion-trajectory.wasm "$SITE/public/learn/"
 
@@ -31,6 +32,6 @@ rm -rf "$DATA/files" && mkdir -p "$DATA/files/motion/config/v2" "$DATA/files/mot
 cp "$ORION/motion/config/v2/poses.yaml" "$DATA/files/motion/config/v2/"
 cp -R "$ORION/motion/motions/v2" "$DATA/files/motion/motions/"
 cp "$ORION/hardware/profiles/v2-joints.json" "$DATA/files/hardware/profiles/"
-cargo run --quiet --release --bin orion-catalog -- "$ORION" > "$DATA/catalog.json"
+cargo run --locked --quiet --release --bin orion-catalog -- "$ORION" > "$DATA/catalog.json"
 
 ls -l "$SITE/public/learn/orion-trajectory.wasm" "$DATA/catalog.json"

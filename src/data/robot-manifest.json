@@ -1,14 +1,14 @@
 {
-  "syncedAt": "2026-11-30",
+  "syncedAt": "2026-12-23",
   "checks": {
     "roadrunnerParity": "5.205e-7",
     "roadrunnerClosedLoop": "4/4 pass",
-    "logDoctorParity": "100% match"
+    "logDoctorParity": "6 logs matched"
   },
   "robots": {
     "orion": {
       "cadRev": "V2.1",
-      "commit": "4f745d9",
+      "commit": "9f558cc",
       "modelKb": 1094,
       "videoKb": 865,
       "printedParts": 26,

@@ -1,5 +1,7 @@
 export type WireGroup = "power" | "servos" | "logic" | "head";
 
+export const partNumber = (name: string) => name.toLowerCase().replace(/^[a-z]+\d*-/, "").split(/[-_ ]/)[0];
+
 export interface WireSpec {
   id: string;
   group: WireGroup;
@@ -8,6 +10,33 @@ export interface WireSpec {
   /** Ordered GLB partNumber() waypoints (at least 2). Optional [dx, dy, dz] offset in model-mm-ish units. */
   waypoints: { part: string; offsetMm?: [number, number, number] }[];
 }
+
+// S72 DESIGN.md, Power and wiring. Each branch starts at the fused splice.
+// A path is continuous. Separate entries keep the two regulators in parallel.
+const powerParts = {
+  battery: "Battery", fuse: "10 A fuse", xt60: "XT60 splice", ubec1: "UBEC 1", ubec2: "UBEC 2",
+  pi: "Pi 5", adapter1: "Adapter 1", adapter2: "Adapter 2",
+};
+
+function powerPath(parts: (keyof typeof powerParts)[], cable: string, detail: string, leaveUnplugged = false) {
+  return {
+    id: `rr-power-${parts.join("-")}`,
+    group: "power" as const,
+    color: 0xc93b2b,
+    label: parts.map((id) => powerParts[id]).join(" → "),
+    waypoints: parts.map((part) => ({ part })),
+    cable, detail, leaveUnplugged,
+  };
+}
+
+export const ROADRUNNER_POWER = [
+  powerPath(["battery", "fuse", "xt60"], "XT60 + 16 AWG", "Fuse on the red (+) lead, splice in the right side bay"),
+  powerPath(["xt60", "ubec1"], "16 AWG / XT60", "Front right, 5.2 V output"),
+  powerPath(["xt60", "ubec2"], "16 AWG / XT60", "Front left, 7.4 V output"),
+  powerPath(["ubec1", "pi"], "2-pin Dupont", "Pi pins 4 (5 V) and 6 or 9 (GND)", true),
+  powerPath(["ubec2", "adapter1"], "16 AWG", "Adapter 1 screw terminal (rear left, 7.4 V)", true),
+  powerPath(["xt60", "adapter2"], "16 AWG", "Adapter 2 screw terminal (rear right, fused battery voltage)", true),
+];
 
 export const WIRING_HARNESSES: Record<"orion" | "roadrunner-mini", WireSpec[]> = {
   orion: [
@@ -75,36 +104,13 @@ export const WIRING_HARNESSES: Record<"orion" | "roadrunner-mini", WireSpec[]> =
     },
   ],
   "roadrunner-mini": [
-    {
-      id: "rr-3s-power",
-      group: "power",
-      label: "3S Battery -> XT60 Splice -> 10 A Fuse -> UBEC 1 & 2",
-      color: 0xc93b2b,
-      waypoints: [
-        { part: "battery" },
-        { part: "xt60" },
-        { part: "fuse" },
-        { part: "ubec1" },
-        { part: "ubec2" },
-      ],
-    },
-    {
-      id: "rr-wheels-power",
-      group: "power",
-      label: "Battery Direct -> Adapter 2 (Bus 2 Wheels)",
-      color: 0xc93b2b,
-      waypoints: [
-        { part: "xt60" },
-        { part: "adapter2" },
-      ],
-    },
+    ...ROADRUNNER_POWER,
     {
       id: "rr-bus1-legs",
       group: "servos",
-      label: "Bus 1 · 7.4 V UBEC 2 -> Adapter 1 -> Hips (3-6) & Head (1-2)",
+      label: "Bus 1 · Adapter 1 -> Hips (3-6)",
       color: 0xd0592a,
       waypoints: [
-        { part: "ubec2" },
         { part: "adapter1" },
         { part: "hiprl" },
         { part: "hipfl" },
@@ -135,12 +141,11 @@ export const WIRING_HARNESSES: Record<"orion" | "roadrunner-mini", WireSpec[]> =
       ],
     },
     {
-      id: "rr-logic-5v",
+      id: "rr-logic-imu",
       group: "logic",
-      label: "5.2 V UBEC 1 -> Pi 5 + USB to Adapters + I2C IMU",
+      label: "I2C · Pi 5 -> IMU",
       color: 0x2266bb,
       waypoints: [
-        { part: "ubec1" },
         { part: "pi" },
         { part: "imu" },
       ],

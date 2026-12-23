@@ -1,8 +1,9 @@
 ---
 name: "Road Runner Mini"
 order: 2
+area: "physical-ai"
 short: "Self-balancing wheeled biped"
-focus: ["Robotics", "Reinforcement Learning"]
+focus: ["Physical AI", "Reinforcement Learning", "Robotics"]
 status: "Active"
 started: "October 2026"
 licence: "MIT"

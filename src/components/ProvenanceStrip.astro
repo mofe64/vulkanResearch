@@ -13,32 +13,27 @@ const target = robot === "orion" ? orion : robot === "roadrunner-mini" ? rr : nu
 ---
 
 {(mode === "bench" || target) && (
-  <div class="prov-strip" role="note" aria-label="Verified hardware build provenance">
+  <div class="prov-strip" role="note" aria-label="Build details">
     <span class="prov-badge">
       <span class="prov-dot" aria-hidden="true" />
-      Synced from repo · {manifest.syncedAt}
+      Simulation data updated {manifest.syncedAt}
     </span>
 
     {mode === "bench" ? (
       <div class="prov-items">
-        <span>Road Runner Mini <b>CAD {rr.cadRev}</b> · <code>{rr.commit}</code></span>
-        <span>Orion <b>CAD {orion.cadRev}</b> · <code>{orion.commit}</code></span>
-        <span>RL parity <b>{manifest.checks.roadrunnerParity}</b> · {manifest.checks.roadrunnerClosedLoop}</span>
-        <span>Log Doctor vs Python <b>{manifest.checks.logDoctorParity}</b></span>
+        <span>Road Runner Mini <b>CAD {rr.cadRev}</b></span>
+        <span>Orion <b>CAD {orion.cadRev}</b></span>
       </div>
     ) : robot === "roadrunner-mini" ? (
       <div class="prov-items">
-        <span>CAD <b>{rr.cadRev}</b> ({rr.printedParts} printed · {rr.servos} servos)</span>
-        <span>Brain <b>{rr.brain}</b> ({rr.policyHz} Hz)</span>
-        <span>Parity <b>{manifest.checks.roadrunnerParity}</b> · {manifest.checks.roadrunnerClosedLoop}</span>
-        <span>Sim GLB <b>{rr.simGlbKb} KB</b> · <a href={rr.repoUrl} target="_blank" rel="noopener"><code>{rr.commit}</code> ↗</a></span>
+        <span>CAD <b>{rr.cadRev}</b> ({rr.printedParts} printed parts, {rr.servos} servos)</span>
+        <span>Policy <b>{rr.brain}</b> ({rr.policyHz} Hz)</span>
+        <span>Policy source <a href={`${rr.repoUrl}/commit/${rr.commit}`} target="_blank" rel="noopener"><code>{rr.commit}</code> ↗</a></span>
       </div>
     ) : (
       <div class="prov-items">
-        <span>CAD <b>{orion.cadRev}</b> ({orion.printedParts} printed · {orion.servos} servos)</span>
-        <span>Motion <b>{orion.simEngine}</b></span>
-        <span>3D GLB <b>{orion.modelKb} KB</b> · Video <b>{orion.videoKb} KB</b></span>
-        <span>Commit <a href={orion.repoUrl} target="_blank" rel="noopener"><code>{orion.commit}</code> ↗</a></span>
+        <span>CAD <b>{orion.cadRev}</b> ({orion.printedParts} printed parts, {orion.servos} servos)</span>
+        <span>Motion source <a href={`${orion.repoUrl}/commit/${orion.commit}`} target="_blank" rel="noopener"><code>{orion.commit}</code> ↗</a></span>
       </div>
     )}
   </div>

@@ -66,7 +66,7 @@ export default function AcademyTracker({ lessons, conceptCount }: Props) {
 
         <div className="acad-actions">
           <a className="acad-link-btn" href="/learn/concepts/">
-            Browse {conceptCount} robotics concepts →
+            Browse {conceptCount} concepts →
           </a>
         </div>
       </div>

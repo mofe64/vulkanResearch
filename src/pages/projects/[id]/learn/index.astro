@@ -17,7 +17,7 @@ const { project } = Astro.props as { project: Project };
   <section class="learn">
     <span class="eyebrow"><a href={projectUrl(project.id)}>{project.data.name}</a> · Learn</span>
     <h1>How {project.data.name} works</h1>
-    <p class="lede">Each lesson answers one question with things you can watch, drag and try. No robotics background needed.</p>
+    <p class="lede">Each lesson answers one question with interactive demos you can play with. No background needed.</p>
     <LessonList project={project.id} />
   </section>
 </Base>

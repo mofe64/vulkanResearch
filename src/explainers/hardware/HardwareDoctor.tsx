@@ -36,6 +36,7 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
 
   const loadSample = async (kind: "rr-pass" | "rr-rock" | "orion") => {
     setLoading(true);
+    setReport(null);
     setError(null);
     try {
       if (kind === "orion") {
@@ -107,9 +108,9 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
     <figure className="hw-doc" aria-label="Browser robot log analyzer">
       <header className="hw-head">
         <div className="hw-title">
-          <strong>Hardware Doctor · Local Log Analyzer</strong>
+          <strong>Run Log Checker</strong>
           <span>
-            Drop a Raspberry Pi log (<code>.csv</code> for Road Runner Mini, <code>.jsonl</code> for Orion) to check
+            Drop a Raspberry Pi log (<code>.csv</code> for Road Runner Mini, <code>.jsonl</code> or <code>.json</code> for Orion) to check
             rocking, buzz, and servo tracking
           </span>
         </div>
@@ -132,7 +133,7 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
           <input type="file" accept=".csv,.jsonl,.json" onChange={(e) => handleFiles(e.target.files)} />
           <strong>Drop a robot log file here, or click to choose</strong>
           <div className="lx-note" style={{ marginTop: 4 }}>
-            100% local in your browser — nothing is uploaded.
+            Runs in your browser. Nothing is uploaded.
           </div>
         </label>
 
@@ -178,7 +179,7 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
               </div>
               <div className="lx-row">
                 <span className="hw-verdict-badge">
-                  {report.marksPass && report.rock35Pass ? "PASS · Lab Ready" : "FAIL · Check Marks"}
+                  {report.marksPass && report.rock35Pass ? "PASS" : "FAIL"}
                 </span>
               </div>
             </div>
@@ -197,6 +198,15 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
               </span>
               <span>
                 Wheel flips: <b className={report.flipsPerSec >= 5 ? "ex-warn" : ""}>{report.flipsPerSec.toFixed(1)}/s</b>
+              </span>
+              <span>
+                Mean wheel effort: <b className={report.wheelAbsMean >= 0.2 ? "ex-warn" : ""}>{report.wheelAbsMean.toFixed(3)}</b>
+              </span>
+              <span>
+                Wheel speed RMS: <b className={report.wheelVelRms >= 0.05 ? "ex-warn" : ""}>{report.wheelVelRms.toFixed(3)} m/s</b>
+              </span>
+              <span>
+                Effort growth: <b className={report.growth > 1.2 ? "ex-warn" : ""}>{report.growth.toFixed(2)}×</b>
               </span>
               <span>
                 Standing creep:{" "}
@@ -254,7 +264,7 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
 
         {report?.kind === "orion" && (
           <>
-            <div className="hw-verdict is-pass">
+            <div className="hw-verdict">
               <div>
                 <strong className="hw-mono">{report.filename}</strong>{" "}
                 <span className="lx-note">
@@ -328,8 +338,8 @@ export default function HardwareDoctor({ defaultRobot = "roadrunner-mini" }: Pro
       </div>
 
       <figcaption className="lx-caption">
-        <b>Matches rl/buzz_report.py &amp; Orion tracking captures.</b> Drag any floor CSV or JSONL capture here right
-        after a run.
+        Road Runner Mini uses 50 Hz CSV logs. Orion accepts tracking JSON or raw JSONL and shows
+        the first run with at least 10 samples.
       </figcaption>
     </figure>
   );

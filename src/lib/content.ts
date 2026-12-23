@@ -42,7 +42,7 @@ export function versionStart(dates: string) {
 
 /** Most recent sign of life: the latest post or the latest version start. */
 export async function lastActivity(project: Project) {
-  const posts = await getPosts((p) => p.data.project.id === project.id);
+  const posts = await getPosts((p) => p.data.project?.id === project.id);
   const dates = [...posts.map((p) => p.data.date), ...project.data.versions.map((v) => versionStart(v.dates))];
   return new Date(Math.max(...dates.map((d) => d.valueOf())));
 }

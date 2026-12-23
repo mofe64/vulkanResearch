@@ -11,8 +11,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEBAPP = path.resolve(__dirname, "..");
 
 const STEPS = [
+  { name: "Wiring and log regressions", cmd: "npm", args: ["run", "verify:regressions"] },
   { name: "Road Runner Python↔TS & MuJoCo Parity", cmd: "node", args: ["scripts/verify-roadrunner-parity.mjs"] },
-  { name: "Hardware Log Doctor vs buzz_report.py", cmd: "node", args: ["scripts/verify-log-doctor.mjs"] },
+  { name: "Hardware Log Doctor vs buzz_report.py", cmd: "npm", args: ["run", "verify:doctor"] },
   { name: "Astro TypeScript Diagnostics (astro check)", cmd: "npx", args: ["astro", "check"] },
   { name: "Production Static Build (astro build)", cmd: "npm", args: ["run", "build"] },
 ];

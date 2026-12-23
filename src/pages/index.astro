@@ -3,15 +3,46 @@ import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
 import ProjectSpread from "../components/ProjectSpread.astro";
 import { getProjectsByCreated } from "../lib/content";
+import { RESEARCH_AREAS } from "../site";
 
 // The workbench shows what is moving right now; everything else is one click away on /projects/.
 const RECENT = 3;
 const all = await getProjectsByCreated();
 const recent = all.slice(0, RECENT);
+const areaCounts = new Map<string, number>();
+for (const { project } of all) {
+  areaCounts.set(project.data.area, (areaCounts.get(project.data.area) ?? 0) + 1);
+}
 ---
 
 <Base>
   <Hero />
+
+  <section class="areas" aria-labelledby="areas-title">
+    <div class="areas-head">
+      <span class="eyebrow">Research areas</span>
+      <h2 id="areas-title" class="visually-hidden">What we research</h2>
+    </div>
+    <ul class="areas-grid">
+      {RESEARCH_AREAS.map((area) => {
+        const count = areaCounts.get(area.id) ?? 0;
+        return (
+          <li>
+            <a href={`/projects/?area=${area.id}`} class="area-card">
+              <div class="area-top">
+                <span class:list={["area-status", { "is-active": area.status === "Active" }]}>{area.status}</span>
+              </div>
+              <h3>{area.name}</h3>
+              <p>{area.summary}</p>
+              <span class="area-go">
+                {count > 0 ? `${count} ${count === 1 ? "project" : "projects"} →` : "In setup →"}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
 
   <section id="workbench" class="workbench" aria-labelledby="workbench-title">
     <div class="head">
@@ -29,6 +60,30 @@ const recent = all.slice(0, RECENT);
 </Base>
 
 <style>
+  .areas { border-top: 1px solid var(--rule); padding: 40px var(--gutter) 44px; }
+  .areas-head { margin-bottom: 18px; }
+  .areas-grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--rule); border-left: 1px solid var(--rule);
+  }
+  .areas-grid li { border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .area-card {
+    display: flex; flex-direction: column; gap: 10px; height: 100%;
+    padding: 22px 24px 20px; color: var(--ink);
+  }
+  .area-card:hover { text-decoration: none; background: var(--paper-warm); }
+  .area-card:hover .area-go { text-decoration: underline; }
+  .area-top { display: flex; align-items: center; }
+  .area-status {
+    font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .area-status.is-active { color: #2f7d4f; }
+  .area-card h3 { font-size: 22px; line-height: 1.2; color: var(--ink); }
+  .area-card p { font-size: 13px; line-height: 1.6; color: var(--text-2); flex: 1; }
+  .area-go { font-size: 13px; color: var(--link); padding-top: 4px; }
+
   .workbench { border-top: 1px solid var(--rule); }
   .head {
     display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap;
@@ -38,4 +93,8 @@ const recent = all.slice(0, RECENT);
   h2 { font-size: 36px; line-height: 1.15; }
   .all { font-size: 14px; padding-bottom: 6px; }
   .foot { padding: 32px var(--gutter) 56px; }
+
+  @media (max-width: 820px) {
+    .areas-grid { grid-template-columns: 1fr; }
+  }
 </style>

@@ -14,4 +14,4 @@ mods:
   - "S72 lid (+12 mm height) for clean USB & Molex bus routing"
   - "Two-pole Butterworth gyro filter + 2 cm hold dead-zone (drive_039)"
 ---
-Reference hardware unit used for all 33 assembly steps, `buzz_report.py` bench validation, and browser MuJoCo-WASM sim-to-real calibration.
+This build is the reference for the 33-step assembly guide. The browser simulation uses the S72 design and drive_039 policy.

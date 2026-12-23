@@ -36,6 +36,10 @@ const { model, label, wiring } = Astro.props;
     display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
   }
   .av-wiring-bar[hidden] { display: none; }
+  /* The full-screen viewer reserves the first row for step navigation and Close. */
+  :global(.guide.is-overlay) .av-wiring-bar { top: 60px; max-width: calc(100% - 20px); }
+  :global(.guide.is-overlay) .av-wbtn,
+  :global(.guide.is-overlay) .av-wfilters button { min-height: 40px; padding: 6px 9px; font-size: 13px; }
   .av-wbtn {
     font: 11px var(--sans); padding: 4px 10px; border: 1px solid var(--rule); border-radius: 3px;
     background: rgba(255, 255, 255, 0.94); color: var(--ink); cursor: pointer;
@@ -56,8 +60,8 @@ const { model, label, wiring } = Astro.props;
 </style>
 
 <script>
-  import type { Mesh, Object3D, Vector3 as V3 } from "three";
-  import { WIRING_HARNESSES, type WireGroup } from "../lib/wiring";
+  import type { LineSegments, Mesh, Object3D, Vector3 as V3 } from "three";
+  import { partNumber, WIRING_HARNESSES, type WireGroup } from "../lib/wiring";
 
   type StepState = {
     parts: string[];
@@ -72,8 +76,6 @@ const { model, label, wiring } = Astro.props;
     front: [1.1, 0.75, 1.5], back: [-1.1, 0.75, -1.5], below: [0.9, -1.2, 1.3],
     left: [1.7, 0.55, 0.45], right: [-1.7, 0.55, 0.45],
   } as const;
-
-  const partNumber = (name: string) => name.toLowerCase().replace(/^[a-z]+\d*-/, "").split(/[-_ ]/)[0];
 
   class AssemblyViewer extends HTMLElement {
     private apply?: (s: StepState, instant?: boolean) => void;
@@ -112,7 +114,7 @@ const { model, label, wiring } = Astro.props;
       const surfaceBought = new THREE.MeshLambertMaterial({ color: 0xcfd0d2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       const isBought = (num: string) => !/^\d/.test(num);
 
-      type Part = { obj: Mesh; num: string; edges: Object3D; home: V3 };
+      type Part = { obj: Mesh; num: string; edges: LineSegments; home: V3 };
       const parts: Part[] = [];
       model.traverse((o) => {
         if (!(o as Mesh).isMesh) return;
@@ -171,7 +173,8 @@ const { model, label, wiring } = Astro.props;
             pts.push(p);
             reqParts.push(wp.part);
           }
-          if (pts.length < 2) continue;
+          // Never draw a shortcut around a missing component (for example, a fuse).
+          if (pts.length < 2 || pts.length !== spec.waypoints.length) continue;
           const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.35);
           const tube = new THREE.Mesh(
             new THREE.TubeGeometry(curve, pts.length * 14, 0.0032, 8, false),
@@ -206,33 +209,46 @@ const { model, label, wiring } = Astro.props;
         wiringBar.hidden = false;
       }
 
+      const hint = this.querySelector<HTMLElement>(".av-hint");
+      const defaultHint = hint?.textContent ?? "";
       const syncWiringVisibility = (stepWiring?: string) => {
         const autoOn = Boolean(stepWiring && stepWiring.length > 0);
         const on = manualWiring !== null ? manualWiring : autoOn;
         wiringToggle?.setAttribute("aria-pressed", String(on));
+        if (wiringToggle) wiringToggle.textContent = on ? "Hide wiring" : "Show wiring";
         if (wiringFiltersEl) wiringFiltersEl.hidden = !on;
         filterBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.wfilter === wireFilter)));
 
         const showSet = new Set(last?.parts ?? []);
         const focusSet = new Set(last?.focus ?? []);
-        for (const p of parts) {
-          const isNew = focusSet.has(p.num);
-          const ghost = on && !isNew && !isBought(p.num);
-          p.obj.material = isNew ? surfaceNew : ghost ? surfaceGhost : isBought(p.num) ? surfaceBought : surface;
-          (p.edges as unknown as { material: unknown }).material = isNew ? lineNew : ghost ? lineGhost : line;
-        }
+        const powerParts = new Set<string>();
         for (const w of wireMeshes) {
           if (!on) {
             w.mesh.visible = false;
             continue;
           }
           const groupOk = wireFilter === "all" || w.group === wireFilter;
-          // If manually toggled on outside a wiring step, show all matching circuits; on a step with specific groups, match those when filter is "all"
+          // Explicit filters can show a circuit outside the groups suggested for the step.
           const stepGroups = stepWiring && stepWiring !== "all" ? stepWiring.split(",") : null;
           const stepOk = manualWiring !== null || !stepGroups || stepGroups.includes(w.group);
           const hasAnyPart = manualWiring !== null || w.parts.some((pn) => showSet.has(pn));
           w.mesh.visible = groupOk && stepOk && hasAnyPart;
+          if (robotKey === "roadrunner-mini" && w.mesh.visible && w.group === "power") {
+            for (const part of w.parts) powerParts.add(part);
+          }
         }
+        // In power view the battery and boards would otherwise hide the fuse and splice.
+        // Ghost the endpoints even on early steps where the parts are not fitted yet.
+        for (const p of parts) {
+          const isNew = focusSet.has(p.num);
+          const ghost = on && !isNew && (powerParts.size > 0 || !isBought(p.num));
+          p.obj.visible = showSet.has(p.num) || isNew || powerParts.has(p.num);
+          p.obj.material = isNew ? surfaceNew : ghost ? surfaceGhost : isBought(p.num) ? surfaceBought : surface;
+          p.edges.material = isNew ? lineNew : ghost ? lineGhost : line;
+        }
+        if (hint) hint.textContent = powerParts.size
+          ? "Power plan · Battery → 10 A fuse → XT60 splice → three branches"
+          : defaultHint;
       };
 
       wiringToggle?.addEventListener("click", () => {
@@ -244,7 +260,7 @@ const { model, label, wiring } = Astro.props;
       filterBtns.forEach((b) =>
         b.addEventListener("click", () => {
           wireFilter = b.dataset.wfilter as WireGroup | "all";
-          if (manualWiring === false) manualWiring = true;
+          manualWiring = true;
           syncWiringVisibility(last?.wiring);
           tick();
         }),
@@ -266,7 +282,10 @@ const { model, label, wiring } = Astro.props;
       this.apply = (s, instant = false) => {
         last = s;
         // Reset manual override when scrolling onto a new step so step-specific wiring auto-activates
-        if (!instant) manualWiring = null;
+        if (!instant) {
+          manualWiring = null;
+          wireFilter = "all";
+        }
         for (const p of parts) p.obj.position.copy(p.home);
         pivot.updateMatrixWorld(true);
         const show = new Set(s.parts);

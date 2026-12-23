@@ -8,6 +8,7 @@ const projects = defineCollection({
   schema: z.object({
     name: z.string(),
     order: z.number(),
+    area: z.enum(["physical-ai", "local-ai", "llm-evals"]).default("physical-ai"),
     short: z.string(),
     focus: z.array(z.string()),
     status: z.string(),
@@ -18,6 +19,7 @@ const projects = defineCollection({
     art: z.string(), // drawing shown in the project box, and the poster while a model loads
     model: z.string().optional(), // path to a .glb under public/models/; enables the 3D viewer
     video: z.string().optional(), // short muted hardware clip under public/media/; enables the Real robot toggle
+    videoLabel: z.string().optional(), // toggle label when video is shown (e.g. "Live demo" vs "Real robot")
     versions: z.array(
       z.object({
         v: z.string(),
@@ -53,8 +55,49 @@ const projects = defineCollection({
             }),
           )
           .default([]),
+        // AI artifacts: open weights, datasets/eval suites, papers/reports, interactive demos.
+        weights: z
+          .array(
+            z.object({
+              label: z.string(),
+              url: z.string(),
+              format: z.string().optional(),
+              version: z.string().optional(),
+              note: z.string().optional(),
+            }),
+          )
+          .default([]),
+        datasets: z
+          .array(
+            z.object({
+              label: z.string(),
+              url: z.string(),
+              format: z.string().optional(),
+              note: z.string().optional(),
+            }),
+          )
+          .default([]),
+        papers: z
+          .array(
+            z.object({
+              label: z.string(),
+              url: z.string(),
+              format: z.string().optional(),
+              note: z.string().optional(),
+            }),
+          )
+          .default([]),
+        demos: z
+          .array(
+            z.object({
+              label: z.string(),
+              url: z.string(),
+              note: z.string().optional(),
+            }),
+          )
+          .default([]),
       })
-      .default({ cad: [], bom: [] }),
+      .default({ cad: [], bom: [], weights: [], datasets: [], papers: [], demos: [] }),
   }),
 });
 
@@ -66,7 +109,8 @@ const posts = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     type: z.enum(["milestone", "release", "paper", "article", "update"]),
-    project: reference("projects"),
+    project: reference("projects").optional(),
+    area: z.enum(["physical-ai", "local-ai", "llm-evals", "lab"]).optional(),
     summary: z.string().optional(),
     source: z.string().optional(), // e.g. "Preprint · 9 pages · PDF and code"
     tags: z.array(z.string()).default([]),

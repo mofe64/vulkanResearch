@@ -4,7 +4,7 @@ Export Road Runner Mini physics XML, body-grouped visual GLB, and RL brains
 from ~/dev/roadrunner/roadrunner_mini/v1 into webapp/public/sim/roadrunner/.
 
 Usage (from webapp/):
-  python3 scripts/build-roadrunner-sim.py /Users/mofe/dev/roadrunner/roadrunner_mini/v1
+  python3 scripts/build-roadrunner-sim.py ~/dev/roadrunner/roadrunner_mini/v1 [--skip-glb]
 """
 import base64
 import json
@@ -15,7 +15,7 @@ import subprocess
 import sys
 import numpy as np
 
-RR_ROOT = sys.argv[1] if len(sys.argv) > 1 else "/Users/mofe/dev/roadrunner/roadrunner_mini/v1"
+RR_ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/dev/roadrunner/roadrunner_mini/v1")
 WEBAPP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(WEBAPP, "public", "sim", "roadrunner")
 BRAINS_OUT = os.path.join(OUT_DIR, "brains")
@@ -47,10 +47,12 @@ print(f"Wrote physics XML ({os.path.getsize(xml_out)} B) -> {xml_out}")
 # ---------------------------------------------------------------------------
 glb_out = os.path.join(OUT_DIR, "roadrunner-sim.glb")
 cad_step = os.path.join(RR_ROOT, "cad", "biped_v02", "biped_v02_S72.step")
-cad_python = "/Users/mofe/dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python"
+cad_python = os.environ.get("CAD_PYTHON", os.path.expanduser("~/dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python"))
 cad_glb_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-roadrunner-sim-glb.py")
 
-if os.path.exists(cad_step) and os.path.exists(cad_python) and os.path.exists(cad_glb_script):
+if "--skip-glb" in sys.argv:
+    pass  # sync-robots builds the STEP model separately, without the mesh fallback.
+elif os.path.exists(cad_step) and os.path.exists(cad_python) and os.path.exists(cad_glb_script):
     subprocess.run([cad_python, cad_glb_script, cad_step, glb_out], check=True)
 else:
     BODIES = {
