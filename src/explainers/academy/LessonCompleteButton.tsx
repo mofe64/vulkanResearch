@@ -33,7 +33,7 @@ export default function LessonCompleteButton({ lessonKey }: Props) {
         {done ? "Completed ✓" : "Mark lesson complete"}
       </button>
       <span className="acad-complete-hint">
-        Saved locally in your browser for your progress checklist on <a href="/learn/">/learn</a>.
+        Saved in your browser to track your progress on <a href="/learn/">/learn</a>.
       </span>
     </div>
   );

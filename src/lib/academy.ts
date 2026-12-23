@@ -1,5 +1,5 @@
 /**
- * Shared client + build-time definitions for the Open Robotics Academy:
+ * Shared client + build-time definitions for the Open Research Academy:
  * guided tracks, concept categorization, interactive challenges, and SSR-safe localStorage progress.
  */
 
@@ -30,8 +30,8 @@ export interface TrackSpec {
 export const LEARNING_TRACKS: TrackSpec[] = [
   {
     id: "start-from-zero",
-    label: "New to robotics",
-    tagline: "Zero prerequisites: meet both real machines, steer a 5-joint lamp, and watch vision run in plain English.",
+    label: "Start from zero",
+    tagline: "Start here if you're new. Meet both robots, move a 5-joint lamp, and see how its camera tracks faces.",
     lessons: [
       "orion/meet-orion",
       "roadrunner-mini/meet-road-runner-mini",
@@ -41,8 +41,8 @@ export const LEARNING_TRACKS: TrackSpec[] = [
   },
   {
     id: "kinematics-motion",
-    label: "Kinematics & smooth motion",
-    tagline: "Curves, joints, closed-loop five-bar legs, and how timing turns raw motors into character.",
+    label: "How robots move",
+    tagline: "Joints, motion curves, five-bar legs, and how timing makes a lamp feel alive.",
     lessons: [
       "orion/how-orion-moves",
       "roadrunner-mini/how-five-bar-legs-crouch",
@@ -52,8 +52,8 @@ export const LEARNING_TRACKS: TrackSpec[] = [
   },
   {
     id: "sim-to-real-rl",
-    label: "Balancing & sim-to-real RL",
-    tagline: "Inverted pendulums, five-bar geometry, RL reward bugs, and closing the hardware gap.",
+    label: "Balance & reinforcement learning",
+    tagline: "Balancing on two wheels, reward bugs in training, and why simulation doesn't match the real floor.",
     lessons: [
       "roadrunner-mini/meet-road-runner-mini",
       "roadrunner-mini/how-five-bar-legs-crouch",
@@ -68,6 +68,8 @@ export const CONCEPT_CATEGORY_ORDER = [
   "Control & RL",
   "Sensors & Filtering",
   "Vision & Voice",
+  "Models & Evals",
+  "Edge & Inference",
   "Systems & Hardware",
 ] as const;
 

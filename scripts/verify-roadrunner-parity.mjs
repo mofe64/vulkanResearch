@@ -5,17 +5,16 @@
  * 2. Runs a 5-second MuJoCo-WASM closed-loop check (stand, drive, crouch, shove) on drive_039.
  */
 import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { ROADRUNNER_REPO as RR_ROOT, RR_PYTHON } from "./robot-paths.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEBAPP = path.dirname(HERE);
-const RR_ROOT = "/Users/mofe/dev/roadrunner/roadrunner_mini/v1";
-
-// Bundle brain.ts + sim.ts to /tmp/rr-test/ using local esbuild
-const outDir = "/tmp/rr-test";
-fs.mkdirSync(outDir, { recursive: true });
+const outDir = fs.mkdtempSync(path.join(tmpdir(), "vr-parity-"));
+process.on("exit", () => fs.rmSync(outDir, { recursive: true, force: true }));
 execFileSync(
   path.join(WEBAPP, "node_modules/.bin/esbuild"),
   [
@@ -45,15 +44,15 @@ const { RoadRunnerSim } = await import(path.join(outDir, "sim.mjs"));
 // 1. Parity test vs Python robot/controller.py
 for (const brainId of ["drive_039", "drive_026"]) {
   const pyOut = execFileSync(
-    "python3",
+    RR_PYTHON,
     [
       "-c",
       `
 import json, math, sys
-sys.path.insert(0, "${RR_ROOT}/robot")
+sys.path.insert(0, sys.argv[1])
 from brain import Brain
 from controller import Controller
-b = Brain("${RR_ROOT}/robot/brains/brain_${brainId}.npz")
+b = Brain(sys.argv[2])
 c = Controller(b)
 c.reset([-0.7388, 0.7388, -0.7388, 0.7388])
 out = []
@@ -69,6 +68,8 @@ for k in range(100):
     out.append(a.tolist() + t.tolist())
 print(json.dumps(out))
 `,
+      path.join(RR_ROOT, "robot"),
+      path.join(RR_ROOT, "robot/brains", `brain_${brainId}.npz`),
     ],
     { encoding: "utf8" },
   );
@@ -106,7 +107,7 @@ print(json.dumps(out))
     }
   }
   console.log(`Parity [${brainId}]: max_abs_diff = ${maxDiff.toExponential(3)}`);
-  if (maxDiff >= 1e-4) throw new Error(`Parity failed for ${brainId}: ${maxDiff}`);
+  if (!Number.isFinite(maxDiff) || maxDiff >= 1e-4) throw new Error(`Parity failed for ${brainId}: ${maxDiff}`);
 }
 
 // 2. Closed-loop MuJoCo-WASM tests on drive_039 across all real-robot driving scenarios (gamepad caps + stepping)
@@ -153,7 +154,7 @@ for (const sc of scenarios) {
       throw new Error(`drive_039 fell in "${sc.name}" at step ${step} (t=${lastSnap.telemetry.t.toFixed(2)}s)`);
     }
   }
-  if (maxPitch >= 15) {
+  if (!Number.isFinite(maxPitch) || maxPitch >= 15) {
     throw new Error(`drive_039 maxPitch=${maxPitch.toFixed(2)}deg >= 15deg in "${sc.name}"`);
   }
   console.log(

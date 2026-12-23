@@ -16,7 +16,7 @@ export async function getStaticPaths() {
 const { project } = Astro.props as { project: Project };
 const p = project.data;
 const { Content } = await render(project);
-const posts = await getPosts((e) => e.data.project.id === project.id);
+const posts = await getPosts((e) => e.data.project?.id === project.id);
 const lessons = await getLessons(project.id);
 const builds = (await getCollection("builds", (b) => b.data.robot.id === project.id)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -69,7 +69,13 @@ const TABS = [
       </div>
       <ProvenanceStrip robot={project.id} />
     </div>
-    <RobotViewer art={p.art} alt={`${p.name}: ${p.short}`} model={p.model} video={p.video} />
+    <RobotViewer
+      art={p.art}
+      alt={`${p.name}: ${p.short}`}
+      model={p.model}
+      video={p.video}
+      videoLabel={p.videoLabel ?? (p.area === "physical-ai" ? "Real robot" : "Live demo")}
+    />
   </div>
 
   <div class="tabs" data-tabs>
@@ -105,22 +111,24 @@ const TABS = [
         </div>
       ))}
 
-      <div class="builds-preview">
-        <div class="builds-preview-head">
-          <h3 class="rhead">Verified builds</h3>
-          <a href="/builds/#submit" class="btn-outline">Submit your build →</a>
+      {(builds.length > 0 || p.area === "physical-ai") && (
+        <div class="builds-preview">
+          <div class="builds-preview-head">
+            <h3 class="rhead">Build records</h3>
+            <a href="/builds/#submit" class="btn-outline">Submit your build →</a>
+          </div>
+          {builds.map((b) => (
+            <a href="/builds/" class="build-row">
+              <span class="b-serial">{b.data.serial}</span>
+              <span class="b-main">
+                <b>{b.data.title}</b>
+                <span class="muted">{b.data.builder} · {b.data.location} · CAD {b.data.cadRev}</span>
+              </span>
+              <span class="b-date">{fmtDate(b.data.date)}</span>
+            </a>
+          ))}
         </div>
-        {builds.map((b) => (
-          <a href="/builds/" class="build-row">
-            <span class="b-serial">{b.data.serial}</span>
-            <span class="b-main">
-              <b>{b.data.title}</b>
-              <span class="muted">{b.data.builder} · {b.data.location} · CAD {b.data.cadRev}</span>
-            </span>
-            <span class="b-date">{fmtDate(b.data.date)}</span>
-          </a>
-        ))}
-      </div>
+      )}
     </section>
 
     <section class="panel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" tabindex="0">
@@ -138,14 +146,14 @@ const TABS = [
             <li>
               <div class="finfo">
                 <span class="flabel">Build {p.name}, step by step</span>
-                <span class="fnote">Every step with its screws, 3D parts &amp; wiring overlays, and saved progress.</span>
+                <span class="fnote">Step-by-step instructions with 3D views, wiring, screw sizes, and saved progress.</span>
               </div>
               <a href={p.resources.guide} class="btn-outline">Open the guide</a>
             </li>
             <li>
               <div class="finfo">
-                <span class="flabel">Browser Hardware Bench</span>
-                <span class="fnote">Assign servo IDs over WebSerial USB and inspect Pi run logs locally.</span>
+                <span class="flabel">Browser Bench</span>
+                <span class="fnote">Check Raspberry Pi run logs in your browser.</span>
               </div>
               <a href="/bench/" class="btn-outline">Open bench →</a>
             </li>
@@ -160,8 +168,8 @@ const TABS = [
             <span class="bom-count" data-bom-count></span>
           </div>
           <p class="rintro">
-            Everything to buy for one build (check items off as you source them; saved locally in your browser). Common
-            parts such as cables, screws and inserts have no link: any shop that sells them will do.
+            Everything to buy for one build. Check items off as you go (saved in your browser). Common parts like screws
+            and cables have no link; any shop will do.
           </p>
           {bomGroups.map((g, gi) => (
             <>
@@ -184,20 +192,95 @@ const TABS = [
         </div>
       )}
 
-      <h3 class="rhead">CAD files</h3>
-      {cad.length === 0 && <p class="muted">No CAD files published yet.</p>}
-      <ul class="files">
-        {cad.map((r) => (
-          <li>
-            <div class="finfo">
-              <span class="flabel">{r.label}{r.version && <span class="muted"> · {r.version}</span>}</span>
-              <span class="fformat">{r.format}{r.size && ` · ${r.size}`}</span>
-              {r.note && <span class="fnote">{r.note}</span>}
-            </div>
-            <a href={r.file} download class="btn-outline">Download</a>
-          </li>
-        ))}
-      </ul>
+      {p.resources.weights.length > 0 && (
+        <>
+          <h3 class="rhead">Models &amp; weights</h3>
+          <ul class="files">
+            {p.resources.weights.map((r) => (
+              <li>
+                <div class="finfo">
+                  <span class="flabel">{r.label}{r.version && <span class="muted"> · {r.version}</span>}</span>
+                  {r.format && <span class="fformat">{r.format}</span>}
+                  {r.note && <span class="fnote">{r.note}</span>}
+                </div>
+                <a href={r.url} class="btn-outline" target="_blank" rel="noopener">Open ↗</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {p.resources.datasets.length > 0 && (
+        <>
+          <h3 class="rhead">Datasets &amp; eval suites</h3>
+          <ul class="files">
+            {p.resources.datasets.map((r) => (
+              <li>
+                <div class="finfo">
+                  <span class="flabel">{r.label}</span>
+                  {r.format && <span class="fformat">{r.format}</span>}
+                  {r.note && <span class="fnote">{r.note}</span>}
+                </div>
+                <a href={r.url} class="btn-outline" target="_blank" rel="noopener">Open ↗</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {p.resources.papers.length > 0 && (
+        <>
+          <h3 class="rhead">Papers &amp; reports</h3>
+          <ul class="files">
+            {p.resources.papers.map((r) => (
+              <li>
+                <div class="finfo">
+                  <span class="flabel">{r.label}</span>
+                  {r.format && <span class="fformat">{r.format}</span>}
+                  {r.note && <span class="fnote">{r.note}</span>}
+                </div>
+                <a href={r.url} class="btn-outline" target="_blank" rel="noopener">Read ↗</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {p.resources.demos.length > 0 && (
+        <>
+          <h3 class="rhead">Interactive demos</h3>
+          <ul class="files">
+            {p.resources.demos.map((r) => (
+              <li>
+                <div class="finfo">
+                  <span class="flabel">{r.label}</span>
+                  {r.note && <span class="fnote">{r.note}</span>}
+                </div>
+                <a href={r.url} class="btn-outline">Launch →</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {(cad.length > 0 || p.area === "physical-ai") && (
+        <>
+          <h3 class="rhead">CAD files</h3>
+          {cad.length === 0 && <p class="muted">No CAD files published yet.</p>}
+          <ul class="files">
+            {cad.map((r) => (
+              <li>
+                <div class="finfo">
+                  <span class="flabel">{r.label}{r.version && <span class="muted"> · {r.version}</span>}</span>
+                  <span class="fformat">{r.format}{r.size && ` · ${r.size}`}</span>
+                  {r.note && <span class="fnote">{r.note}</span>}
+                </div>
+                <a href={r.file} download class="btn-outline">Download</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h3 class="rhead">Source code</h3>
       <ul class="files">
@@ -219,7 +302,7 @@ const TABS = [
       <section class="panel" role="tabpanel" id="panel-learn" aria-labelledby="tab-learn" tabindex="0">
         <h2 class="visually-hidden">Learn</h2>
         <p class="rintro learn-intro">
-          How {p.name} works, one question at a time, with things you can watch, drag and try. No robotics background needed.
+          How {p.name} works, one question at a time, with interactive demos you can play with. No background needed.
         </p>
         <LessonList project={project.id} />
       </section>

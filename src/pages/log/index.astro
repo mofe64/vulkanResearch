@@ -7,11 +7,11 @@ const posts = await getPosts();
 const years = [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))];
 ---
 
-<Base title="Log" description="Every article, paper, release and milestone from the lab.">
+<Base title="Log" description="Every article, paper, eval report, release and milestone from the lab.">
   <div class="wrap">
     <span class="eyebrow">The log</span>
     <h1>Everything we've shipped, written and learned.</h1>
-    <p class="muted">Articles, papers, releases and milestones across every project, newest first.</p>
+    <p class="muted">Articles, papers, releases and milestones across the lab, newest first.</p>
     {years.map((y) => (
       <section>
         <h2>{y}</h2>

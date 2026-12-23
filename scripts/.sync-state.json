@@ -1,13 +1,28 @@
 {
-  "updatedAt": "2026-11-30T08:36:13.725Z",
-  "hashes": {
-    "rrStep": "5f6b24f50b73ef4c0be61fab2d5950d4ec7720d7efb63b36d8d1d504a545ed63",
-    "rrXml": "f53044a70e0a821b4ad2f16f757b2da780fbe355c3378a8c4b23c37c92d0b638",
-    "rrBrain039": "4ee2cab7040e1ea5f5e8e6044af8e074033a400da7c17730949129ade1d59616",
-    "rrBrain026": "cb37fa88c91593fc018209051ecf5d98569a1e30c8f70b521e1c999e1b832bad",
-    "rrBrain023": "5d7885d6f4cc7bf53257052478e693e9fc8ebc2c67c2967ae2933701cf28d333",
-    "rrBrain031": "ba295a481f5d89101d0905ea2f2f34a2fe0ccc73d2047c6475b0423f08686f72",
-    "orionMotion": "9accc505021034a16aa49810f8ddbd4dc5a984f5804d1bb56fc4514290a34cf5",
-    "orionJoints": "d50440924494e98b9373bd10306c86e913b2e6944d83e4417e97453e88870fdb"
-  }
+  "inputs": {
+    "cad": [
+      "17fcd248720121b5b190770b7230dfeabdb5d402ebdbf800cadca9574136f4cf",
+      "601ff7aac21aa6467f51ffbb97a97ee30142d14a38dcbb1a9fc6190c90978413"
+    ],
+    "policy": [
+      "38f62b70da0ab9b3469a2e0476c330d4f3ef8ea38465a10b043da9f1a3a9da02",
+      "d2eb1260a1cb7c473291d24f1cc588debea75406cf861dbc6a98b2b5338576c1"
+    ],
+    "orion": [
+      "d6d980f0e16cc429e153d266fcf3a75db7f404f0de7f716bbe4343fb1bb393e0",
+      "4002659de661c6b37baeffa403316f28047bf8e21f2c6f357b7ddc1659a6bf79",
+      "9f558cc"
+    ],
+    "evidence": [
+      "2c74b57",
+      "d7c83a2b9ea1d476576d24fb022d4b5fa22e9055b45004d70443d5d4fee62a63",
+      "e1b289c694c1a9a1af073718dbea396243f5fbfcef18adc7371bbed155411a48"
+    ]
+  },
+  "outputs": {
+    "cad": "59242426a2dbdea70a64810bf55af057b22ac4bfebe5951cbf87069122c8a220",
+    "policy": "6219e76690463cdf967ccce8fd0802e1ed613fde38c1f0d99eebdb07a3551d7a",
+    "orion": "156bf3bd4f7aa7bd45aaf47097e4509d858c2e5ddfa394f8d641225b594f4dd3"
+  },
+  "manifest": "dc6451cb4793ef3ec5ae7fd3bdaa8e2864adf242c9984bdb6e394990a82854e8"
 }

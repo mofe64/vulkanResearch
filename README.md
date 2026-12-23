@@ -9,6 +9,37 @@ npm run build     # static site in dist/, deploy to any static host
 npm run preview   # serve dist/ locally
 ```
 
+## Verification and robot data
+
+Use Node.js 22.12 or newer and npm 9.6.5 or newer. After `npm ci`, run
+`npm run verify:regressions` with just this repository. It checks the power paths against the
+assembly model, Orion JSON and JSONL captures, Road Runner log verdicts, and the missing-source failure.
+
+`npm run verify:all` also runs the controller and log comparisons with Python, four MuJoCo-WASM
+scenarios, Astro diagnostics and the static build. For the Python comparisons, set `ROADRUNNER_REPO`
+to the Road Runner Mini v1 checkout. Its `rl/.venv/bin/python` needs NumPy and MuJoCo. Use
+`RR_PYTHON` to select another interpreter. The default is `python3` if that virtual environment is absent.
+`npm run verify:doctor` compares the two sample logs and four synthetic logs with `rl/buzz_report.py`
+at the precision printed by Python. It checks the main and rocking verdicts separately.
+
+For a source-to-web sync, point the variables below at the local checkouts and tools.
+The Road Runner checkout also needs the S72 STEP file under `cad/biped_v02/`.
+
+```sh
+export ROADRUNNER_REPO="$HOME/dev/roadrunner/roadrunner_mini/v1"
+export ORION_REPO="$HOME/dev/cardinal/orionProject/orion"
+export CAD_PYTHON="$HOME/dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python"
+npm run sync:check
+npm run sync:robots
+```
+
+`sync:check` is read-only and fails for missing sources, changed inputs, stale artifacts or a changed
+manifest. `sync:robots` rebuilds affected groups, runs the comparisons and updates the recorded hashes
+only after verification. For CAD builds, `CAD_PYTHON` needs NumPy and OpenCascade (`OCP`). Set
+`GLTFPACK` to an installed binary to use it instead of `npx -y gltfpack`. Orion builds require Rust,
+Cargo and the `wasm32-wasip1` target. Add `-- --force` to rebuild everything. Add `-- --manifest-only`
+to refresh measurements only when the generated files and their build inputs still match.
+
 ## Writing a post
 
 Add a file under `src/content/posts/<project>/`, named `YYYY-MM-DD-short-title.md`:
@@ -18,7 +49,8 @@ Add a file under `src/content/posts/<project>/`, named `YYYY-MM-DD-short-title.m
 title: "Giving Orion a Voice - How Our Robot Listens and Speaks"
 date: 2026-09-16
 type: article          # article | paper | release | milestone | update
-project: orion         # must match a file in src/content/projects/
+project: orion         # optional: must match a file in src/content/projects/
+area: physical-ai      # optional: physical-ai | local-ai | llm-evals | lab (used when project is omitted)
 summary: "One or two sentences for lists and link previews."
 tags: [AI, Robotics]   # optional
 draft: true            # optional: visible in `npm run dev`, left out of builds
@@ -26,6 +58,8 @@ draft: true            # optional: visible in `npm run dev`, left out of builds
 
 Body in Markdown.
 ```
+
+Projects in `src/content/projects/` set `area` (`physical-ai`, `local-ai`, or `llm-evals`) and may include AI artifact lists under `resources` (`weights`, `datasets`, `papers`, `demos`) alongside hardware fields (`cad`, `bom`, `guide`). Non-hardware projects omit `model` and set `videoLabel` (e.g. `"Live demo"`) if they include a clip.
 
 It appears automatically on the project timeline, the project page and the log.
 The build fails with a clear message if a field is missing or misspelled.
@@ -111,13 +145,13 @@ A project's Learn tab lists its lessons, and each lesson is a page at `/projects
 - `src/explainers/kit/`: the reusable parts of explainers (the 3D lamp, playback and its scrubber, charts, and the
   bridge to Orion's motion compiler). `src/explainers/orion/` holds Orion's explainers.
 
-Orion's lessons run Orion's own trajectory compiler (`orion-trajectory`) in the reader's browser, compiled to
+Orion's motion exercises run Orion's own trajectory compiler (`orion-trajectory`) in the reader's browser, compiled to
 WebAssembly from Orion's unchanged source. After motion files or the motion code change in the Orion repository,
-refresh the compiler and the lesson data:
+refresh the compiler, lesson data and sync record.
 
 ```sh
 rustup target add wasm32-wasip1   # once
-scripts/build-motion-wasm.sh ~/dev/cardinal/orionProject/orion
+npm run sync:robots
 ```
 
 The "asked vs actual" chart comes from a servo tracking capture:

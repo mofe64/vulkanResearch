@@ -26,6 +26,11 @@ export default function ConceptMap({ concepts }: Props) {
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
+  const activeCategories = useMemo(
+    () => CONCEPT_CATEGORY_ORDER.filter((cat) => concepts.some((c) => c.category === cat)),
+    [concepts],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return concepts.filter((c) => {
@@ -45,13 +50,13 @@ export default function ConceptMap({ concepts }: Props) {
         <input
           type="search"
           className="cm-search"
-          placeholder="Search concepts (e.g. deadband, IMU, quintic)…"
-          aria-label="Filter robotics concepts"
+          placeholder="Search terms (e.g. deadband, IMU, language model)…"
+          aria-label="Filter concepts"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="cm-pills" role="group" aria-label="Concept category filter">
-          {["All", ...CONCEPT_CATEGORY_ORDER].map((cat) => (
+          {["All", ...activeCategories].map((cat) => (
             <button
               key={cat}
               type="button"

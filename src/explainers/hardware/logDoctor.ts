@@ -1,6 +1,6 @@
 /**
  * Local browser diagnostic engine for Road Runner Mini (.csv) and Orion (.jsonl / .json) logs.
- * Ports rl/buzz_report.py and rl/drive_env.py pass/fail marks cleanly to TypeScript.
+ * Road Runner thresholds follow rl/buzz_report.py and rl/drive_env.py.
  */
 
 const POLICY_HZ = 50;
@@ -91,7 +91,7 @@ function countFlips(a: number[], band = FLIP_BAND): number {
   return flips;
 }
 
-/** Computes DFT spectrum across [0, 20 Hz] with optional Hanning window (for buzz_report parity). */
+/** Score the full real spectrum through Nyquist. Only the plot stops at 20 Hz. */
 function dftBandStats(g: number[]): {
   buzzShare: number;
   band25to5: number;
@@ -109,7 +109,7 @@ function dftBandStats(g: number[]): {
     windowed[i] = c * hw;
   }
 
-  const maxK = Math.min(Math.floor(n / 2), Math.ceil((20 * n) / POLICY_HZ));
+  const maxK = Math.floor(n / 2);
   let totalAbove05 = 0;
   let buzzPow = 0;
   let rockPow = 0;
@@ -205,16 +205,21 @@ export function analyzeRoadRunnerCsv(csvText: string, filename = "run.csv"): Roa
     const raw = lines[i].trim();
     if (!raw) continue;
     const parts = raw.split(",");
-    const t = Number(parts[iT]);
-    if (!Number.isFinite(t)) continue;
+    const read = (column: number) => {
+      const value = parts[column]?.trim();
+      if (!value || !Number.isFinite(Number(value))) {
+        throw new Error(`Invalid ${header[column]} on CSV line ${i + 1}.`);
+      }
+      return Number(value);
+    };
     rows.push({
-      t,
-      wy: Number(parts[iWy]),
-      a: 0.5 * (Number(parts[iA3]) + Number(parts[iA4])),
-      w: 0.5 * (Number(parts[iWl]) + Number(parts[iWr])),
-      cmdV: Number(parts[iCmdV]),
-      cmdW: Number(parts[iCmdW]),
-      volts: iVolts >= 0 ? Number(parts[iVolts]) : Number.NaN,
+      t: read(iT),
+      wy: read(iWy),
+      a: 0.5 * (read(iA3) + read(iA4)),
+      w: 0.5 * (read(iWl) + read(iWr)),
+      cmdV: read(iCmdV),
+      cmdW: read(iCmdW),
+      volts: iVolts >= 0 ? read(iVolts) : Number.NaN,
     });
   }
   if (rows.length < 60) throw new Error("Not enough valid data rows in CSV.");
@@ -253,15 +258,6 @@ export function analyzeRoadRunnerCsv(csvText: string, filename = "run.csv"): Roa
   const voltList = rows.map((r) => r.volts).filter((v) => Number.isFinite(v));
   const batteryVolts = median(voltList);
 
-  const marksPass =
-    gyroRms < 0.3 &&
-    !isBuzzing &&
-    flipsPerSec < 5 &&
-    wheelAbsMean < 0.2 &&
-    wheelVelRms < 0.05 &&
-    growth <= 1.2;
-  const rock35Pass = band25to5 < REAL_BAND_MAX && !isBuzzing && maxCreep < 0.5;
-
   // Downsample time trace to <= 300 points for crisp SVG plot
   const stride = Math.max(1, Math.floor(keep.length / 300));
   const gyroTrace: [number, number][] = [];
@@ -270,42 +266,58 @@ export function analyzeRoadRunnerCsv(csvText: string, filename = "run.csv"): Roa
   }
 
   const recommendations: RoadRunnerReport["recommendations"] = [];
-  if (band25to5 >= REAL_BAND_MAX) {
-    recommendations.push({
-      ok: false,
-      title: `2.5–5 Hz rocking is ${band25to5.toFixed(3)} rad/s (pass < 0.100)`,
-      detail:
-        "Tighten the four M3×16 knee pivot screws and check hip servo horn play. Make sure you are running drive_039 (not drive_026).",
-    });
-  }
-  if (isBuzzing) {
-    recommendations.push({
-      ok: false,
-      title: `9–13 Hz high-frequency buzz (${(buzzShare * 100).toFixed(0)}% of gyro power)`,
-      detail:
-        "Check for loose hip servo mounting screws or flexing links, and confirm the 6 Hz Butterworth gyro low-pass filter is active in the brain file.",
-    });
-  }
-  if (flipsPerSec >= 5) {
-    recommendations.push({
-      ok: false,
-      title: `Wheel hunting at ${flipsPerSec.toFixed(1)} flips/s (pass < 5/s)`,
-      detail:
-        "Wheels are reversing repeatedly across the 0.04 PWM deadband. Check drive_039's 2 cm hold dead-zone and verify wheel_L / wheel_R spin freely without binding.",
-    });
-  }
-  if (maxCreep >= 0.5) {
-    recommendations.push({
-      ok: false,
-      title: `Standing creep reached ${maxCreep.toFixed(2)} m (pass < 0.50 m)`,
-      detail:
-        "Re-check IMU mounting tilt (zero calibration) and confirm the chassis is balanced symmetrically front-to-back.",
-    });
-  }
+  // A failed mark must always explain itself. Buzz belongs to both verdicts.
+  const checks = [
+    {
+      group: "both", pass: !isBuzzing,
+      title: `9–13 Hz buzz (${(buzzShare * 100).toFixed(0)}% of gyro power)`,
+      detail: "Check hip servo mounts, link flex and the gyro filter settings.",
+    },
+    {
+      group: "main", pass: gyroRms < 0.3,
+      title: `Gyro RMS reached ${gyroRms.toFixed(3)} rad/s (limit < 0.300)`,
+      detail: "Inspect the pitch rate trace for sudden movements and check the IMU mount.",
+    },
+    {
+      group: "main", pass: flipsPerSec < 5,
+      title: `Wheel hunting at ${flipsPerSec.toFixed(1)} flips/s (limit < 5/s)`,
+      detail: "Check the hold dead zone and inspect both wheels for binding.",
+    },
+    {
+      group: "main", pass: wheelAbsMean < 0.2,
+      title: `Mean wheel effort reached ${wheelAbsMean.toFixed(3)} (limit < 0.200)`,
+      detail: "Check for wheel drag and compare the wheel commands with the standing sections of the run.",
+    },
+    {
+      group: "main", pass: wheelVelRms < 0.05,
+      title: `Wheel speed RMS reached ${wheelVelRms.toFixed(3)} m/s (limit < 0.050)`,
+      detail: "Compare the wheel speeds with the commanded motion and check for oscillation.",
+    },
+    {
+      group: "main", pass: growth <= 1.2,
+      title: `Wheel effort grew to ${growth.toFixed(3)}× its initial value (limit ≤ 1.2×)`,
+      detail: "Compare wheel effort near the start and end of the run for increasing corrections.",
+    },
+    {
+      group: "rock", pass: band25to5 < REAL_BAND_MAX,
+      title: `2.5–5 Hz rocking reached ${band25to5.toFixed(3)} rad/s (limit < 0.100)`,
+      detail: "Check the knee pivots and hip servo horns for play.",
+    },
+    {
+      group: "rock", pass: maxCreep < 0.5,
+      title: `Standing creep reached ${maxCreep.toFixed(2)} m (limit < 0.50 m)`,
+      detail: "Check IMU tilt calibration and chassis balance.",
+    },
+  ] as const;
+  const failures = checks.filter((check) => !check.pass);
+  const marksPass = !failures.some(({ group }) => group !== "rock");
+  const rock35Pass = !failures.some(({ group }) => group !== "main");
+  for (const { title, detail } of failures) recommendations.push({ ok: false, title, detail });
+
   if (Number.isFinite(batteryVolts) && batteryVolts < 12.2) {
     recommendations.push({
       ok: false,
-      title: `Battery averaged ${batteryVolts.toFixed(1)} V during test`,
+      title: `Median battery voltage was ${batteryVolts.toFixed(1)} V during test`,
       detail:
         "3.5 Hz rocking grows with battery voltage. Re-test on a freshly charged 3S LiPo (>= 12.3 V) before signing off.",
     });
@@ -313,9 +325,9 @@ export function analyzeRoadRunnerCsv(csvText: string, filename = "run.csv"): Roa
   if (recommendations.length === 0) {
     recommendations.push({
       ok: true,
-      title: "All mechanical & RL pass marks cleared",
+      title: "Both log checks passed",
       detail:
-        "Gyro RMS, 2.5–5 Hz rocking, 9–13 Hz buzz, wheel flips, and standing creep are all well inside lab tolerances.",
+        "The recorded gyro and wheel measurements met the main and rocking thresholds.",
     });
   }
 
@@ -352,7 +364,6 @@ const ORION_JOINT_LABELS: Record<string, string> = {
 };
 
 function estimateLagMs(t: number[], cmd: number[], meas: number[]): number {
-  if (t.length < 15) return 0;
   const dtMs = ((t[t.length - 1] - t[0]) / (t.length - 1)) * 1000;
   let bestShift = 0;
   let bestErr = Infinity;
@@ -373,46 +384,76 @@ function estimateLagMs(t: number[], cmd: number[], meas: number[]): number {
 }
 
 export function analyzeOrionCapture(text: string, filename = "orion-capture.jsonl"): OrionReport {
-  let t: number[] = [];
-  let motionName = "capture";
+  type JointSeries = { commanded: number[]; measured: number[] };
+  type Sample = {
+    run_id: number;
+    motion_name?: string;
+    elapsed_seconds: number;
+    joints: Record<string, { commanded_position_rad: number; measured_position_rad: number }>;
+  };
+  const minSamples = 10;
+  let t: number[];
+  let motionName: string;
   let updateHz = 50;
-  let jointMap: Record<string, { commanded: number[]; measured: number[] }> = {};
+  let jointMap: Record<string, JointSeries>;
 
-  const trimmed = text.trim();
-  if (trimmed.startsWith("{")) {
-    // Pre-extracted JSON (like src/data/orion/servo-tracking.json)
-    const parsed = JSON.parse(trimmed) as {
-      motion?: string;
-      update_hz?: number;
-      t: number[];
-      joints: Record<string, { commanded: number[]; measured: number[] }>;
-    };
-    t = parsed.t;
-    motionName = parsed.motion ?? "servo-tracking";
-    updateHz = parsed.update_hz ?? 50;
-    jointMap = parsed.joints;
+  // Both formats start with "{". A pretty-printed JSON document can also span lines.
+  let capture;
+  try {
+    capture = JSON.parse(text.trim());
+  } catch {
+    // Parse individual records below so syntax errors identify the offending line.
+  }
+  if (capture?.t !== undefined) {
+    t = capture.t;
+    motionName = capture.motion ?? "servo-tracking";
+    updateHz = capture.update_hz ?? updateHz;
+    jointMap = capture.joints;
   } else {
-    // Raw .jsonl capture (matches scripts/servo-tracking-sample.mjs)
-    const objs = trimmed.split(/\r?\n/).map((l) => JSON.parse(l));
-    const header = objs.find((o) => o.kind === "header");
-    if (header?.update_hz) updateHz = header.update_hz;
-    const runs = new Map<string, typeof objs>();
-    for (const o of objs) {
-      if (o.kind !== "sample" || !o.joints) continue;
-      const list = runs.get(o.run_id) ?? [];
-      list.push(o);
-      runs.set(o.run_id, list);
+    const runs = new Map<number, Sample[]>();
+    for (const [index, line] of text.split(/\r?\n/).entries()) {
+      if (!line.trim()) continue;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        throw new Error(`Invalid Orion JSON on line ${index + 1}.`);
+      }
+      if (record?.kind === "header") updateHz = record.update_hz ?? updateHz;
+      if (record?.kind !== "sample") continue;
+      if (!Number.isInteger(record.run_id) || !Number.isFinite(record.elapsed_seconds) || !record.joints) {
+        throw new Error(`Invalid Orion sample on line ${index + 1}.`);
+      }
+      const run = runs.get(record.run_id) ?? [];
+      run.push(record);
+      runs.set(record.run_id, run);
     }
-    const first = [...runs.values()][0];
-    if (!first || first.length < 10) throw new Error("No valid Orion sample runs found in .jsonl.");
-    const t0 = first[0].elapsed_seconds;
-    t = first.map((s) => s.elapsed_seconds - t0);
+    const first = [...runs.values()].find((run) => run.length >= minSamples);
+    if (!first) throw new Error("Expected an Orion tracking capture with at least 10 samples in one run.");
+    t = first.map((sample) => sample.elapsed_seconds - first[0].elapsed_seconds);
     motionName = first[0].motion_name ?? "capture";
-    for (const j of Object.keys(first[0].joints)) {
-      jointMap[j] = {
-        commanded: first.map((s) => s.joints[j].commanded_position_rad),
-        measured: first.map((s) => s.joints[j].measured_position_rad),
+    jointMap = Object.create(null);
+    for (const joint of Object.keys(first[0].joints)) {
+      jointMap[joint] = {
+        commanded: first.map((s) => s.joints[joint]?.commanded_position_rad),
+        measured: first.map((s) => s.joints[joint]?.measured_position_rad),
       };
+    }
+  }
+
+  if (!Array.isArray(t) || t.length < minSamples ||
+      !t.every((time, i) => Number.isFinite(time) && (i === 0 || time > t[i - 1]))) {
+    throw new Error("Expected at least 10 increasing Orion timestamps.");
+  }
+  if (typeof motionName !== "string" || !Number.isFinite(updateHz) || updateHz <= 0 ||
+      !jointMap || Array.isArray(jointMap) || !Object.keys(jointMap).length) {
+    throw new Error("Expected Orion motion metadata and at least one joint.");
+  }
+  for (const [joint, data] of Object.entries(jointMap)) {
+    for (const series of [data?.commanded, data?.measured]) {
+      if (!Array.isArray(series) || series.length !== t.length || !series.every(Number.isFinite)) {
+        throw new Error(`Expected one commanded and measured position per timestamp for ${joint}.`);
+      }
     }
   }
 
@@ -423,7 +464,7 @@ export function analyzeOrionCapture(text: string, filename = "orion-capture.json
     const lagMs = estimateLagMs(t, data.commanded, data.measured);
     return {
       joint,
-      label: ORION_JOINT_LABELS[joint] ?? joint,
+      label: Object.hasOwn(ORION_JOINT_LABELS, joint) ? ORION_JOINT_LABELS[joint] : joint,
       lagMs,
       rmsErrorDeg,
       commanded: t.map((ti, i) => [ti, data.commanded[i] * rad2deg]),
@@ -443,8 +484,8 @@ export function analyzeOrionCapture(text: string, filename = "orion-capture.json
   } else {
     recommendations.push({
       ok: true,
-      title: `Healthy servo tracking (max lag ${worstLagMs} ms, max RMS error ${worstRmsDeg.toFixed(1)}°)`,
-      detail: "Loaded joints (shoulder ~140 ms, head ~60 ms) match Orion's expected physical inertia and settling behavior.",
+      title: `Tracking summary (max lag ${worstLagMs} ms, max RMS error ${worstRmsDeg.toFixed(1)}°)`,
+      detail: "Compare the traces with a reference run of the same motion and payload.",
     });
   }
 
@@ -464,7 +505,7 @@ export function analyzeOrionCapture(text: string, filename = "orion-capture.json
 /** Format a local diagnostic report into clean Markdown ready for GitHub issues or build logs. */
 export function formatDoctorMarkdown(report: DoctorReport): string {
   if (report.kind === "roadrunner") {
-    const verdict = report.marksPass && report.rock35Pass ? "PASS · Lab Ready" : "FAIL · Check Marks";
+    const verdict = report.marksPass && report.rock35Pass ? "PASS" : "FAIL";
     const batt = Number.isFinite(report.batteryVolts) ? `${report.batteryVolts.toFixed(1)} V` : "n/a";
     return [
       `## Hardware Doctor Report — Road Runner Mini`,
@@ -474,6 +515,9 @@ export function formatDoctorMarkdown(report: DoctorReport): string {
       `- **9–13 Hz buzz:** ${(report.buzzShare * 100).toFixed(0)}% (${report.buzzRms.toFixed(3)} rad/s)`,
       `- **Gyro RMS:** ${report.gyroRms.toFixed(3)} rad/s (limit < 0.300)`,
       `- **Wheel flips:** ${report.flipsPerSec.toFixed(1)}/s (limit < 5.0)`,
+      `- **Mean wheel effort:** ${report.wheelAbsMean.toFixed(3)} (limit < 0.200)`,
+      `- **Wheel speed RMS:** ${report.wheelVelRms.toFixed(3)} m/s (limit < 0.050)`,
+      `- **Wheel effort growth:** ${report.growth.toFixed(3)}× (limit ≤ 1.2×)`,
       `- **Standing creep:** ${report.standingCreepM.toFixed(2)} m (limit < 0.50)`,
       `- **Battery:** ${batt}`,
       ``,
@@ -483,7 +527,7 @@ export function formatDoctorMarkdown(report: DoctorReport): string {
   }
 
   return [
-    `## Hardware Doctor Report — Orion V2.1`,
+    `## Hardware Doctor Report — Orion`,
     `- **Capture:** \`${report.filename}\` (motion \`${report.motionName}\`, ${report.durationSec.toFixed(1)} s @ ${report.updateHz} Hz)`,
     `- **Worst lag:** ${report.worstLagMs} ms`,
     `- **Worst RMS tracking error:** ${report.worstRmsDeg.toFixed(1)}°`,

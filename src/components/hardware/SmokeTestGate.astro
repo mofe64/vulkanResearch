@@ -16,7 +16,9 @@ const CHECKS = {
     "Multimeter check: UBEC 2 reads 7.4 V (±0.1 V) with Adapter 1 unplugged.",
     "10 A ATO blade fuse is seated firmly in the inline fuse holder.",
     "Bus 1 (hips & head, 7.4 V) and Bus 2 (wheels, 3S battery) are completely separate.",
-    "First test power-up is on a 6 V current-limited bench supply before plugging the 3S LiPo.",
+    "The first power-up with servos connected uses a current-limited 6 V bench supply.",
+    // Saved checks use array indices. Append this separate check so existing builds must confirm it.
+    "The positive lead goes through the fuse before the XT60 splice feeds both UBECs and Adapter 2.",
   ],
 }[Astro.props.robot];
 ---
@@ -138,7 +140,7 @@ const CHECKS = {
       const checked = boxes.filter((b) => b.checked).length;
       const done = checked === boxes.length;
       gate.classList.toggle("is-ready", done);
-      badge.textContent = done ? `All ${boxes.length} verified · Ready` : `${checked} / ${boxes.length} checked`;
+      badge.textContent = done ? `All ${boxes.length} checked` : `${checked} / ${boxes.length} checked`;
       const indices = boxes.map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
       try {
         localStorage.setItem(key, JSON.stringify(indices));

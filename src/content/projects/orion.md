@@ -1,12 +1,13 @@
 ---
 name: "Orion"
 order: 1
+area: "physical-ai"
 short: "Expressive desk-lamp robot"
-focus: ["Robotics", "Embedded AI"]
+focus: ["Physical AI", "Embedded AI", "Robotics"]
 status: "Active"
 started: "July 2026"
 stack: "Raspberry Pi 5, ReSpeaker XVF3800 4-mic array, openWakeWord, Qwen ASR, Piper TTS"
-licence: "MIT"
+licence: "GPL-3.0-only (runtime and browser motion compiler)"
 tagline: "A home robot in the form of a desk lamp that listens, speaks and moves with character."
 art: "/art/orion-v2-poster.png"  # shown while the 3D model loads, or without WebGL
 model: "/models/orion-v2.glb"

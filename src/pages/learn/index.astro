@@ -32,29 +32,29 @@ const lessonMetas: LessonMeta[] = allReadyLessons
 
 <Base
   title="Learn"
-  description="Interactive robotics lessons and live browser simulations built directly from Orion and Road Runner Mini."
+  description="Interactive lessons with project code, simulations, recorded measurements and illustrations."
 >
   <section class="learn-hub">
-    <span class="eyebrow">Open robotics academy</span>
-    <h1>Learn robotics from real hardware.</h1>
+    <span class="eyebrow">Learn</span>
+    <h1>Learn from our projects.</h1>
     <p class="lede">
-      Every lesson here runs the real software from our robots in your browser—Orion’s Rust trajectory compiler and Road
-      Runner Mini’s MuJoCo reinforcement-learning policy. Pick a guided path or jump straight into a live lab.
+      Compile a motion for Orion, drive Road Runner Mini in simulation, or explore robot behaviour through
+      recorded measurements and interactive illustrations. Local AI and model eval lessons will go here too as we build them.
     </p>
 
     <AcademyTracker client:load lessons={lessonMetas} conceptCount={concepts.length} />
 
     <div class="live-strip">
       <a class="live-card" href="/projects/roadrunner-mini/learn/meet-road-runner-mini/#try-the-live-robot">
-        <span class="tag">Live MuJoCo-WASM · 50 Hz</span>
+        <span class="tag">Live physics sim</span>
         <strong>Drive &amp; shove Road Runner Mini</strong>
-        <span>Balance a wheeled biped in your browser, inject hardware lag, and compare broken vs. fixed RL policies.</span>
-        <span class="go">Launch RL sandbox →</span>
+        <span>Drive a two-wheeled robot in your browser, push it around, and see why early training runs fell over.</span>
+        <span class="go">Try the simulator →</span>
       </a>
       <a class="live-card" href="/projects/orion/learn/how-orion-moves/#make-your-own-motion">
-        <span class="tag">Live Rust WASM · 5 joints</span>
-        <strong>Choreograph Orion in Motion Lab</strong>
-        <span>Compose keyframes, switch expressive styles, and run Orion’s exact trajectory compiler on the 3D lamp.</span>
+        <span class="tag">Live motion lab</span>
+        <strong>Move Orion yourself</strong>
+        <span>Set poses, change how fast or gently it moves, and watch the 3D lamp run Orion’s real motion code.</span>
         <span class="go">Open motion lab →</span>
       </a>
     </div>

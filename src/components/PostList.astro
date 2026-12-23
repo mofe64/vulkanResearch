@@ -1,13 +1,14 @@
 ---
 import { TYPE_LABEL, fmtDate, postUrl, projectUrl, type Post } from "../lib/content";
+import { AREA_LABELS } from "../site";
 import { getEntry } from "astro:content";
 
 interface Props { posts: Post[]; showProject?: boolean }
 const { posts, showProject = true } = Astro.props;
 const names = new Map<string, string>();
 for (const p of posts) {
-  const id = p.data.project.id;
-  if (!names.has(id)) names.set(id, (await getEntry("projects", id))?.data.name ?? id);
+  const id = p.data.project?.id;
+  if (id && !names.has(id)) names.set(id, (await getEntry("projects", id))?.data.name ?? id);
 }
 ---
 
@@ -16,7 +17,11 @@ for (const p of posts) {
     <li>
       <time datetime={e.data.date.toISOString().slice(0, 10)}>{fmtDate(e.data.date)}</time>
       <span>
-        {showProject && <><a href={projectUrl(e.data.project.id)} class="proj">{names.get(e.data.project.id)}</a>: </>}
+        {showProject && (
+          e.data.project
+            ? <><a href={projectUrl(e.data.project.id)} class="proj">{names.get(e.data.project.id)}</a>: </>
+            : <><span class="proj muted">{AREA_LABELS[e.data.area ?? "lab"]}</span>: </>
+        )}
         <a href={postUrl(e)}>{e.data.title}</a>
         <span class="chip">{TYPE_LABEL[e.data.type]}</span>
         {e.data.draft && <span class="chip">Draft</span>}

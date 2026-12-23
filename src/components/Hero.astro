@@ -8,6 +8,7 @@
 //   kind "wide": 1200×800 scene that leaves the left ~550px clear for the headline
 //   kind "spot": 600×450 spot drawing, shown on the right half
 import smith from "../assets/hero/smith.svg?raw";
+import evalboard from "../assets/hero/evalboard.svg?raw";
 import orion from "../assets/hero/orion.svg?raw";
 import kestrel from "../assets/hero/kestrel.svg?raw";
 import wren from "../assets/hero/wren.svg?raw";
@@ -16,6 +17,7 @@ import fieldnotes from "../assets/hero/fieldnotes.svg?raw";
 type Slide = { key: string; kind: "wide" | "spot"; svg: string };
 const SLIDES: Slide[] = [
   { key: "smith", kind: "wide", svg: smith },
+  { key: "evalboard", kind: "spot", svg: evalboard },
   { key: "orion", kind: "spot", svg: orion },
   { key: "kestrel", kind: "spot", svg: kestrel },
   { key: "wren", kind: "spot", svg: wren },
@@ -38,7 +40,7 @@ function inline(svg: string, key: string) {
 ---
 
 <section class="hero" aria-label="Introduction">
-  <div class="stage" data-slideshow role="region" aria-roledescription="carousel" aria-label="Drawings from the workshop">
+  <div class="stage" data-slideshow role="region" aria-roledescription="carousel" aria-label="Drawings from the lab">
     {
       SLIDES.map((s, i) => (
         <div
@@ -54,11 +56,11 @@ function inline(svg: string, key: string) {
   </div>
 
   <div class="copy">
-    <h1><span class="line">Robotics research,</span> <span class="line">built in the open.</span></h1>
-    <p>An independent research lab building the next generation of open robots, and expanding access to robotics knowledge for builders worldwide.</p>
+    <h1><span class="line">AI research,</span> <span class="line">built in the open.</span></h1>
+    <p>An independent lab building open robots, local AI tools, and model evals, and writing down how everything actually works.</p>
     <div class="ctas">
       <a href="#workbench" class="btn-outline">See the workbench</a>
-      <a href="/learn/">Try a robot live →</a>
+      <a href="/learn/">Try the lessons →</a>
       <a href="/log/">Read the log →</a>
     </div>
   </div>

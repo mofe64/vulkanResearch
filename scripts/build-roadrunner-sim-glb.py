@@ -3,9 +3,9 @@
 directly from the smooth S72 STEP CAD assembly (biped_v02_S72.step).
 
 Usage (run with OpenCascade CAD Python):
-  /Users/mofe/dev/cardinal/orionProject/orionV2CAD/.cad-venv/bin/python \
+  "$CAD_PYTHON" \
     scripts/build-roadrunner-sim-glb.py \
-    /Users/mofe/dev/roadrunner/roadrunner_mini/v1/cad/biped_v02/biped_v02_S72.step \
+    "$ROADRUNNER_REPO/cad/biped_v02/biped_v02_S72.step" \
     public/sim/roadrunner/roadrunner-sim.glb
 """
 import json

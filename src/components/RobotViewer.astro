@@ -8,10 +8,11 @@ interface Props {
   alt: string;
   model?: string;
   video?: string;
+  videoLabel?: string;
   look?: "ink" | "shaded";
   autoRotate?: boolean;
 }
-const { art, alt, model, video, look = "ink", autoRotate = true } = Astro.props;
+const { art, alt, model, video, videoLabel = "Real robot", look = "ink", autoRotate = true } = Astro.props;
 ---
 
 <robot-viewer
@@ -30,13 +31,13 @@ const { art, alt, model, video, look = "ink", autoRotate = true } = Astro.props;
       loop
       playsinline
       preload="none"
-      aria-label={`${alt} — real hardware video`}
+      aria-label={`${alt} — ${videoLabel.toLowerCase()}`}
     />
   )}
   {video && (
     <div class="mode-toggle" role="group" aria-label="View mode">
       <button type="button" data-mode="3d" aria-pressed="true">3D model</button>
-      <button type="button" data-mode="real" aria-pressed="false">Real robot</button>
+      <button type="button" data-mode="real" aria-pressed="false">{videoLabel}</button>
     </div>
   )}
   {model && <span class="hint" aria-hidden="true">Drag to turn</span>}
